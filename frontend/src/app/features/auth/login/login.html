@@ -1,0 +1,40 @@
+<div class="auth-page">
+  <form class="auth-card" (submit)="$event.preventDefault(); submit()">
+    <h1>Support Ticket Desk</h1>
+    <p class="subtitle">Sign in to manage tickets</p>
+
+    <label>
+      Email
+      <input type="email" [formField]="loginForm.email" autocomplete="username" />
+    </label>
+    @if (loginForm.email().touched() && loginForm.email().errors().length) {
+      <p class="field-error">Email is required.</p>
+    }
+
+    <label>
+      Password
+      <input type="password" [formField]="loginForm.password" autocomplete="current-password" />
+    </label>
+    @if (loginForm.password().touched() && loginForm.password().errors().length) {
+      <p class="field-error">Password is required.</p>
+    }
+
+    @if (errorMessage()) {
+      <p class="field-error">{{ errorMessage() }}</p>
+    }
+
+    <button type="submit" [disabled]="submitting()">
+      {{ submitting() ? 'Signing in…' : 'Sign in' }}
+    </button>
+
+    <div class="demo-accounts">
+      <p>Demo accounts (seeded locally):</p>
+      <ul>
+        <li>customer&#64;supportdesk.test / customer123</li>
+        <li>agent&#64;supportdesk.test / agent123</li>
+        <li>manager&#64;supportdesk.test / manager123</li>
+        <li>admin&#64;supportdesk.test / admin123</li>
+      </ul>
+    </div>
+  </form>
+</div>

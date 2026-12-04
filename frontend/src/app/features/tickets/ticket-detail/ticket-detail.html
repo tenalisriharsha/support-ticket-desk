@@ -1,0 +1,162 @@
+@if (ticketResource.isLoading() && !ticketResource.hasValue()) {
+  <p class="muted">Loading ticket…</p>
+}
+
+@if (ticketResource.error()) {
+  <p class="field-error">Could not load this ticket. It may not exist, or you may not have access.</p>
+}
+
+@if (ticketResource.hasValue()) {
+  @let ticket = ticketResource.value();
+  <div class="page-header">
+    <h1>{{ ticket.title }}</h1>
+    <div class="badges">
+      <app-status-badge [value]="ticket.status" />
+      <app-priority-badge [value]="ticket.priority" />
+    </div>
+  </div>
+
+  <p class="meta">
+    Opened by {{ ticket.requester.fullName }}
+    <app-relative-time [date]="ticket.createdAt" /> · category {{ ticket.category.name }}
+  </p>
+
+  <section class="card">
+    <h2>Description</h2>
+    <p class="description">{{ ticket.description }}</p>
+  </section>
+
+  @if (canManage()) {
+    <section class="card">
+      <h2>Manage ticket</h2>
+      <form class="card-form" (submit)="$event.preventDefault(); saveChanges()">
+        <label>
+          Title
+          <input type="text" [formField]="editForm.title" />
+        </label>
+
+        <label>
+          Description
+          <textarea rows="4" [formField]="editForm.description"></textarea>
+        </label>
+
+        <div class="form-row">
+          <label>
+            Status
+            <select [formField]="editForm.status">
+              @for (status of statuses; track status) {
+                <option [value]="status">{{ status.replace('_', ' ') }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Priority
+            <select [formField]="editForm.priority">
+              @for (priority of priorities; track priority) {
+                <option [value]="priority">{{ priority }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            Category
+            <select [formField]="editForm.categoryId">
+              @for (category of categoriesResource.value() ?? []; track category.id) {
+                <option [value]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Team
+            <select [formField]="editForm.teamId">
+              <option value="">Unassigned</option>
+              @for (team of teamsResource.value() ?? []; track team.id) {
+                <option [value]="team.id">{{ team.name }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Assignee
+            <select [formField]="editForm.assigneeId">
+              <option value="">Unassigned</option>
+              @for (agent of agentsResource.value() ?? []; track agent.id) {
+                <option [value]="agent.id">{{ agent.fullName }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        @if (saveError()) {
+          <p class="field-error">{{ saveError() }}</p>
+        }
+
+        <button type="submit" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save changes' }}
+        </button>
+      </form>
+    </section>
+  }
+
+  <section class="card">
+    <h2>Comments</h2>
+    @for (comment of ticket.comments; track comment.id) {
+      <div class="comment" [class.comment--internal]="comment.internal">
+        <div class="comment-header">
+          <strong>{{ comment.author.fullName }}</strong>
+          @if (comment.internal) {
+            <span class="badge badge--internal">Internal note</span>
+          }
+          <app-relative-time [date]="comment.createdAt" />
+        </div>
+        <p>{{ comment.body }}</p>
+      </div>
+    } @empty {
+      <p class="muted">No comments yet.</p>
+    }
+
+    <form class="card-form" (submit)="$event.preventDefault(); submitComment()">
+      <label>
+        Add a comment
+        <textarea rows="3" [formField]="commentForm.body"></textarea>
+      </label>
+
+      @if (canManage()) {
+        <label class="checkbox-label">
+          <input type="checkbox" [formField]="commentForm.internal" />
+          Internal note (not visible to the customer)
+        </label>
+      }
+
+      @if (commentError()) {
+        <p class="field-error">{{ commentError() }}</p>
+      }
+
+      <button type="submit" [disabled]="commentSubmitting()">
+        {{ commentSubmitting() ? 'Posting…' : 'Post comment' }}
+      </button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Activity</h2>
+    <ul class="activity-list">
+      @for (entry of ticket.activity; track entry.id) {
+        <li>
+          <span class="activity-action">{{ entry.action }}</span>
+          @if (entry.actor) {
+            by {{ entry.actor.fullName }}
+          }
+          @if (entry.details) {
+            — {{ entry.details }}
+          }
+          <app-relative-time [date]="entry.createdAt" />
+        </li>
+      }
+    </ul>
+  </section>
+}

@@ -1,0 +1,72 @@
+<div class="page-header">
+  <h1>Tickets</h1>
+  <a routerLink="/tickets/new" class="button button--primary">New ticket</a>
+</div>
+
+<div class="filter-bar">
+  <input
+    type="search"
+    placeholder="Search title or description…"
+    [value]="search()"
+    (input)="onSearchInput($any($event.target).value)"
+  />
+
+  <select [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)">
+    <option value="">All statuses</option>
+    @for (status of statuses; track status) {
+      <option [value]="status">{{ status.replace('_', ' ') }}</option>
+    }
+  </select>
+
+  <select [value]="priorityFilter()" (change)="onPriorityChange($any($event.target).value)">
+    <option value="">All priorities</option>
+    @for (priority of priorities; track priority) {
+      <option [value]="priority">{{ priority }}</option>
+    }
+  </select>
+</div>
+
+@if (isLoading()) {
+  <p class="muted">Loading tickets…</p>
+}
+
+@if (loadError()) {
+  <p class="field-error">Could not load tickets. Is the API running?</p>
+}
+
+@if (!isLoading() && tickets().length === 0) {
+  <p class="muted">No tickets match these filters.</p>
+}
+
+@if (tickets().length > 0) {
+  <table class="ticket-table">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Status</th>
+        <th>Priority</th>
+        <th>Requester</th>
+        <th>Assignee</th>
+        <th>Updated</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (ticket of tickets(); track ticket.id) {
+        <tr [routerLink]="['/tickets', ticket.id]" class="ticket-row">
+          <td>{{ ticket.title }}</td>
+          <td><app-status-badge [value]="ticket.status" /></td>
+          <td><app-priority-badge [value]="ticket.priority" /></td>
+          <td>{{ ticket.requester.fullName }}</td>
+          <td>{{ ticket.assignee?.fullName ?? '—' }}</td>
+          <td><app-relative-time [date]="ticket.updatedAt" /></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <div class="pager">
+    <button type="button" (click)="previousPage()" [disabled]="isFirstPage()">Previous</button>
+    <span>Page {{ page() + 1 }} of {{ totalPages() || 1 }}</span>
+    <button type="button" (click)="nextPage()" [disabled]="isLastPage()">Next</button>
+  </div>
+}

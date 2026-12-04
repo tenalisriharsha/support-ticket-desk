@@ -1,0 +1,51 @@
+<div class="page-header">
+  <h1>New ticket</h1>
+</div>
+
+<form class="card-form" (submit)="$event.preventDefault(); submit()">
+  <label>
+    Title
+    <input type="text" [formField]="ticketForm.title" />
+  </label>
+  @if (ticketForm.title().touched() && ticketForm.title().errors().length) {
+    <p class="field-error">Title is required (max 200 characters).</p>
+  }
+
+  <label>
+    Description
+    <textarea rows="5" [formField]="ticketForm.description"></textarea>
+  </label>
+  @if (ticketForm.description().touched() && ticketForm.description().errors().length) {
+    <p class="field-error">Description is required.</p>
+  }
+
+  <label>
+    Priority
+    <select [formField]="ticketForm.priority">
+      @for (priority of priorities; track priority) {
+        <option [value]="priority">{{ priority }}</option>
+      }
+    </select>
+  </label>
+
+  <label>
+    Category
+    <select [formField]="ticketForm.categoryId">
+      <option value="">Select a category…</option>
+      @for (category of categoriesResource.value() ?? []; track category.id) {
+        <option [value]="category.id">{{ category.name }}</option>
+      }
+    </select>
+  </label>
+  @if (ticketForm.categoryId().touched() && ticketForm.categoryId().errors().length) {
+    <p class="field-error">Category is required.</p>
+  }
+
+  @if (errorMessage()) {
+    <p class="field-error">{{ errorMessage() }}</p>
+  }
+
+  <button type="submit" [disabled]="submitting()">
+    {{ submitting() ? 'Creating…' : 'Create ticket' }}
+  </button>
+</form>
