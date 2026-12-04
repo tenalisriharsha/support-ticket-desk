@@ -129,6 +129,21 @@ public class TicketService {
         if (ticket.getStatus() != request.status()) {
             changeSummary.append("status ").append(ticket.getStatus()).append(" -> ").append(request.status()).append("; ");
         }
+        if (!java.util.Objects.equals(ticket.getTitle(), request.title())) {
+            changeSummary.append("title ").append(ticket.getTitle()).append(" -> ").append(request.title()).append("; ");
+        }
+        if (!java.util.Objects.equals(ticket.getDescription(), request.description())) {
+            changeSummary.append("description updated; ");
+        }
+        if (ticket.getPriority() != request.priority()) {
+            changeSummary.append("priority ").append(ticket.getPriority()).append(" -> ").append(request.priority()).append("; ");
+        }
+        if (!java.util.Objects.equals(idOf(ticket.getCategory()), request.categoryId())) {
+            changeSummary.append("category ").append(idOf(ticket.getCategory())).append(" -> ").append(request.categoryId()).append("; ");
+        }
+        if (!java.util.Objects.equals(idOf(ticket.getTeam()), request.teamId())) {
+            changeSummary.append("team ").append(idOf(ticket.getTeam())).append(" -> ").append(request.teamId()).append("; ");
+        }
 
         AppUser newAssignee = null;
         if (request.assigneeId() != null) {
@@ -154,7 +169,7 @@ public class TicketService {
         ticket.setTeam(newTeam);
         ticket.setUpdatedAt(clock.instant());
 
-        ticket = ticketRepository.save(ticket);
+        ticket = ticketRepository.saveAndFlush(ticket);
 
         if (!changeSummary.isEmpty()) {
             activityLogService.record(ticket, actor, "UPDATED", changeSummary.toString().trim());
@@ -165,6 +180,14 @@ public class TicketService {
 
     private Long idOf(AppUser user) {
         return user == null ? null : user.getId();
+    }
+
+    private Long idOf(Category category) {
+        return category == null ? null : category.getId();
+    }
+
+    private Long idOf(Team team) {
+        return team == null ? null : team.getId();
     }
 
     private Ticket findTicketOrThrow(Long id) {
