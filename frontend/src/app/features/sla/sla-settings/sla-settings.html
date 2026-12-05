@@ -1,0 +1,83 @@
+<div class="page-header">
+  <h1>SLA settings</h1>
+</div>
+
+<section class="card">
+  <h2>Policies</h2>
+  <p class="muted">
+    Target minutes per priority. Editing a policy only affects tickets created afterwards —
+    open tickets keep the targets they started with.
+  </p>
+
+  @if (policyError()) {
+    <p class="field-error">{{ policyError() }}</p>
+  }
+
+  <table class="ticket-table">
+    <thead>
+      <tr>
+        <th>Priority</th>
+        <th>First response (min)</th>
+        <th>Resolution (min)</th>
+        <th>Warning threshold (%)</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (priority of priorities; track priority) {
+        <tr>
+          <td>{{ priority }}</td>
+          <td><input type="number" [formField]="policyForm[priority].firstResponseMinutes" /></td>
+          <td><input type="number" [formField]="policyForm[priority].resolutionMinutes" /></td>
+          <td><input type="number" [formField]="policyForm[priority].warningThresholdPercent" /></td>
+          <td>
+            <button type="button" (click)="savePolicy(priority)" [disabled]="savingPolicy() === priority">
+              {{ savingPolicy() === priority ? 'Saving…' : 'Save' }}
+            </button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Escalation rules</h2>
+  <p class="muted">
+    Applied once, the first time a ticket of that priority breaches either its first-response or
+    resolution target. Reassigning/notifying the team lead only happens if the ticket's team has one.
+  </p>
+
+  @if (ruleError()) {
+    <p class="field-error">{{ ruleError() }}</p>
+  }
+
+  <table class="ticket-table">
+    <thead>
+      <tr>
+        <th>Priority</th>
+        <th>Enabled</th>
+        <th>Raise priority</th>
+        <th>Reassign to team lead</th>
+        <th>Notify team lead</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (priority of priorities; track priority) {
+        <tr>
+          <td>{{ priority }}</td>
+          <td><input type="checkbox" [formField]="ruleForm[priority].enabled" /></td>
+          <td><input type="checkbox" [formField]="ruleForm[priority].raisePriorityOnBreach" /></td>
+          <td><input type="checkbox" [formField]="ruleForm[priority].reassignToTeamLeadOnBreach" /></td>
+          <td><input type="checkbox" [formField]="ruleForm[priority].notifyTeamLeadOnBreach" /></td>
+          <td>
+            <button type="button" (click)="saveRule(priority)" [disabled]="savingRule() === priority">
+              {{ savingRule() === priority ? 'Saving…' : 'Save' }}
+            </button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

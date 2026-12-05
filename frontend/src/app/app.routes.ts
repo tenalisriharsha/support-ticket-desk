@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth.guard';
+import { authGuard, managerGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'tickets' },
@@ -11,6 +11,11 @@ export const routes: Routes = [
     path: 'tickets',
     canActivate: [authGuard],
     loadChildren: () => import('./features/tickets/tickets.routes').then((m) => m.TICKETS_ROUTES),
+  },
+  {
+    path: 'sla-settings',
+    canActivate: [authGuard, managerGuard],
+    loadComponent: () => import('./features/sla/sla-settings/sla-settings').then((m) => m.SlaSettings),
   },
   { path: '**', redirectTo: 'tickets' },
 ];

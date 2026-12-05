@@ -26,6 +26,35 @@
     <p class="description">{{ ticket.description }}</p>
   </section>
 
+  @if (ticket.sla) {
+    <section class="card">
+      <h2>SLA</h2>
+      <div class="sla-summary">
+        <div class="sla-metric">
+          <span class="sla-metric-label">First response</span>
+          <app-sla-status-badge [value]="ticket.sla.firstResponseStatus" />
+          @if (ticket.sla.firstRespondedAt) {
+            <span class="muted">responded <app-relative-time [date]="ticket.sla.firstRespondedAt" /></span>
+          } @else {
+            <app-sla-countdown [dueAt]="ticket.sla.firstResponseDueAt" />
+          }
+        </div>
+        <div class="sla-metric">
+          <span class="sla-metric-label">Resolution</span>
+          <app-sla-status-badge [value]="ticket.sla.resolutionStatus" />
+          @if (ticket.sla.resolvedAt) {
+            <span class="muted">resolved <app-relative-time [date]="ticket.sla.resolvedAt" /></span>
+          } @else {
+            <app-sla-countdown [dueAt]="ticket.sla.resolutionDueAt" />
+          }
+        </div>
+        @if (ticket.sla.escalated) {
+          <p class="field-error">This ticket has been escalated per the priority's escalation rule.</p>
+        }
+      </div>
+    </section>
+  }
+
   @if (canManage()) {
     <section class="card">
       <h2>Manage ticket</h2>

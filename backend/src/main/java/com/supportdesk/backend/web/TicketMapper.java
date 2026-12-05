@@ -11,6 +11,7 @@ import com.supportdesk.backend.web.dto.ActivityLogDto;
 import com.supportdesk.backend.web.dto.AttachmentDto;
 import com.supportdesk.backend.web.dto.CategoryDto;
 import com.supportdesk.backend.web.dto.CommentDto;
+import com.supportdesk.backend.web.dto.SlaSummaryDto;
 import com.supportdesk.backend.web.dto.TeamDto;
 import com.supportdesk.backend.web.dto.TicketDetailDto;
 import com.supportdesk.backend.web.dto.TicketSummaryDto;
@@ -43,6 +44,10 @@ public class TicketMapper {
     }
 
     public TicketSummaryDto toSummary(Ticket ticket) {
+        return toSummary(ticket, null);
+    }
+
+    public TicketSummaryDto toSummary(Ticket ticket, SlaSummaryDto sla) {
         return new TicketSummaryDto(
                 ticket.getId(),
                 ticket.getTitle(),
@@ -53,7 +58,8 @@ public class TicketMapper {
                 toUserSummary(ticket.getAssignee()),
                 toTeamDto(ticket.getTeam()),
                 ticket.getCreatedAt(),
-                ticket.getUpdatedAt());
+                ticket.getUpdatedAt(),
+                sla);
     }
 
     public CommentDto toCommentDto(TicketComment comment) {
@@ -90,6 +96,16 @@ public class TicketMapper {
             List<TicketAttachment> attachments,
             List<ActivityLog> activity,
             boolean includeInternalComments) {
+        return toDetail(ticket, comments, attachments, activity, includeInternalComments, null);
+    }
+
+    public TicketDetailDto toDetail(
+            Ticket ticket,
+            List<TicketComment> comments,
+            List<TicketAttachment> attachments,
+            List<ActivityLog> activity,
+            boolean includeInternalComments,
+            SlaSummaryDto sla) {
         List<CommentDto> commentDtos = comments.stream()
                 .filter(c -> includeInternalComments || !c.isInternal())
                 .map(this::toCommentDto)
@@ -112,6 +128,7 @@ public class TicketMapper {
                 ticket.getVersion(),
                 commentDtos,
                 attachmentDtos,
-                activityDtos);
+                activityDtos,
+                sla);
     }
 }

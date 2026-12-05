@@ -11,9 +11,14 @@ Tickets carry a status (new, open, pending customer, resolved, closed), a priori
 category, an assignee and team, public and internal comments, and a full audit trail.
 Role-based access (customer / agent / manager / admin) is enforced end to end: customers
 only ever see their own tickets and can never see or write internal notes. Concurrent
-edits are protected with optimistic locking. An SLA engine with business-hours
-countdowns and escalation rules, plus a manager dashboard, are planned for upcoming
-phases — see [PROGRESS.md](PROGRESS.md) for the full roadmap.
+edits are protected with optimistic locking.
+
+Every ticket is tracked against an SLA: a business-hours-aware first-response and
+resolution countdown (paused automatically while a ticket is waiting on the customer),
+with manager-editable targets per priority and escalation rules — raise the priority,
+reassign to the team's lead, or just flag it — that fire the first time either target is
+breached. A manager dashboard is planned for an upcoming phase — see
+[PROGRESS.md](PROGRESS.md) for the full roadmap.
 
 ## Quick start
 
@@ -72,8 +77,26 @@ The database resets every time the backend restarts, so feel free to experiment.
 - **Seeded demo data** — teams, categories, one user per role, and a handful of tickets
   with comments load automatically on startup.
 
-See [PROGRESS.md](PROGRESS.md) for the SLA engine, escalation rules, and manager
-dashboard planned for later phases.
+## Features (Phase 2 — SLA engine)
+
+- **Business-hours SLA countdowns** — every ticket gets a first-response and a
+  resolution due date, computed against a fixed Mon–Fri 09:00–17:00 UTC calendar from
+  the SLA policy in effect for its priority at creation time. Later policy edits only
+  affect tickets created afterwards.
+- **Automatic pause/resume** — the clock pauses while a ticket is `PENDING_CUSTOMER` and
+  resumes (shifting both due dates forward by the paused business time) once it leaves
+  that status.
+- **Live status** — each metric reports `ON_TRACK`, `WARNING` (inside the configured
+  warning window before the due date), `PAUSED`, `BREACHED`, or `MET`; a breach is
+  permanent once recorded, even if the ticket later moves on.
+- **Escalation rules** — one rule per priority (manager/admin-editable): raise the
+  ticket's priority, reassign it to the team's lead, and/or just flag it, applied once
+  the first time either SLA metric breaches. A background job checks for breaches
+  every minute; breaching also happens live the moment you view/update a ticket.
+- **SLA settings page** — managers and admins edit policies and escalation rules per
+  priority from `/sla-settings` (Signal Forms, optimistic locking).
+
+See [PROGRESS.md](PROGRESS.md) for the manager dashboard planned for a later phase.
 
 ## Architecture
 
@@ -88,9 +111,15 @@ authorization), Spring Data JPA + Hibernate, Flyway migrations (Postgres-compati
 run against H2 for local/dev and in tests), springdoc-openapi, virtual threads enabled.
 
 **Frontend**: Angular 22 with Signal Forms (`@angular/forms/signals`) for the login,
-ticket-create and ticket-edit forms; `httpResource` for reactive data loading; signals
-for local UI state; lazy-loaded ticket routes; a functional auth interceptor and route
-guard.
+ticket-create, ticket-edit and SLA settings forms; `httpResource` for reactive data
+loading; signals for local UI state (including live-updating relative-time and SLA
+countdown labels); lazy-loaded ticket and SLA-settings routes; a functional auth
+interceptor, an authentication route guard, and a manager/admin-only route guard.
+
+The SLA engine lives in `backend/src/main/java/com/supportdesk/backend/sla/`
+(`BusinessHoursCalendar`, `SlaService`, `SlaMonitorScheduler`) alongside the
+`SlaPolicy`/`EscalationRule`/`TicketSla` entities in `domain/`. See
+[PROGRESS.md](PROGRESS.md) for the full package layout and design notes.
 
 Full architecture notes, the domain model, and the phase-by-phase build plan live in
 [PROGRESS.md](PROGRESS.md).
@@ -102,13 +131,17 @@ base64(email:password)`) using the seeded demo accounts above.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/tickets` | Paginated list. Query params: `status`, `priority`, `categoryId`, `assigneeId`, `teamId`, `search`, `page`, `size`, `sort`. Customers only ever see their own tickets regardless of filters. |
-| `GET` | `/api/tickets/{id}` | Ticket detail with comments, attachments, activity. `403` if a customer requests a ticket that isn't theirs. |
+| `GET` | `/api/tickets` | Paginated list. Query params: `status`, `priority`, `categoryId`, `assigneeId`, `teamId`, `search`, `page`, `size`, `sort`. Customers only ever see their own tickets regardless of filters. Each ticket includes its live `sla` summary. |
+| `GET` | `/api/tickets/{id}` | Ticket detail with comments, attachments, activity, and `sla` summary. `403` if a customer requests a ticket that isn't theirs. |
 | `POST` | `/api/tickets` | Create a ticket: `{ title, description, priority, categoryId }`. |
 | `PUT` | `/api/tickets/{id}` | Full update: `{ title, description, status, priority, categoryId, assigneeId, teamId, version }`. Requires agent/manager/admin. `409` if `version` is stale. |
-| `POST` | `/api/tickets/{id}/comments` | Add a comment: `{ body, internal }`. Only agents/managers/admins may set `internal: true`. |
+| `POST` | `/api/tickets/{id}/comments` | Add a comment: `{ body, internal }`. Only agents/managers/admins may set `internal: true`. The first non-customer comment on a ticket records its first-response time. |
 | `GET` | `/api/categories` / `/api/teams` / `/api/agents` | Lookup lists for dropdowns. |
 | `GET` | `/api/me` | The authenticated user's profile. |
+| `GET` | `/api/sla-policies` | List the 4 SLA policies (one per priority). Requires agent/manager/admin. |
+| `PUT` | `/api/sla-policies/{priority}` | Update a policy: `{ firstResponseMinutes, resolutionMinutes, warningThresholdPercent, version }`. Requires manager/admin. `409` if `version` is stale. |
+| `GET` | `/api/escalation-rules` | List the 4 escalation rules (one per priority). Requires agent/manager/admin. |
+| `PUT` | `/api/escalation-rules/{priority}` | Update a rule: `{ enabled, raisePriorityOnBreach, reassignToTeamLeadOnBreach, notifyTeamLeadOnBreach, version }`. Requires manager/admin. `409` if `version` is stale. |
 | `GET` | `/v3/api-docs`, `/swagger-ui/index.html` | OpenAPI document and interactive docs. |
 | `GET` | `/actuator/health` | Health check (unauthenticated). |
 
@@ -122,8 +155,10 @@ springdoc-openapi · Angular 22 · Signal Forms · RxJS · TypeScript
 
 ## Status
 
-Phase 1 (project scaffold and core ticket/comment/activity functionality) is complete.
-See [PROGRESS.md](PROGRESS.md) for the full phase-by-phase history and what's next.
+Phase 1 (project scaffold and core ticket/comment/activity functionality) and Phase 2
+(the SLA engine: business-hours countdowns, pause/resume, escalation rules) are
+complete. See [PROGRESS.md](PROGRESS.md) for the full phase-by-phase history and what's
+next.
 
 ## License
 

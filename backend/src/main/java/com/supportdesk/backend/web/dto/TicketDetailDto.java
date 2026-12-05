@@ -20,5 +20,6 @@ public record TicketDetailDto(
         long version,
         List<CommentDto> comments,
         List<AttachmentDto> attachments,
-        List<ActivityLogDto> activity) {
+        List<ActivityLogDto> activity,
+        SlaSummaryDto sla) {
 }

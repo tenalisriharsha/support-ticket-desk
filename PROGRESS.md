@@ -32,9 +32,14 @@ provides a realistic demo. No Docker is required.
 support-ticket-desk/
 ├── backend/   Spring Boot 4 (Java 21) REST API
 │   └── src/main/java/com/supportdesk/backend/
-│       ├── domain/        JPA entities + enums (Ticket, AppUser, Team, Category, ...)
+│       ├── domain/        JPA entities + enums (Ticket, AppUser, Team, Category, SlaPolicy,
+│       │                  EscalationRule, TicketSla, ...)
 │       ├── repository/    Spring Data repositories + Specification-based filtering
-│       ├── service/       Transactional business logic (TicketService, CommentService, ...)
+│       ├── service/       Transactional business logic (TicketService, CommentService,
+│       │                  SlaPolicyService, EscalationRuleService, ...)
+│       ├── sla/           SLA business logic: BusinessHoursCalendar, SlaService (lifecycle:
+│       │                  create/pause/resume/record-response/build-summary), SlaMonitorScheduler
+│       │                  (periodic breach detection + escalation), SlaStatus enum
 │       ├── web/           REST controllers, DTOs, mapper
 │       ├── security/      Spring Security config, UserDetailsService, current-user helper
 │       ├── config/        Clock bean, OpenAPI config, demo seed data loader
@@ -42,11 +47,14 @@ support-ticket-desk/
 │   └── src/main/resources/db/migration/   Flyway migrations (Postgres-compatible SQL, runs on H2)
 └── frontend/  Angular 22 web app
     └── src/app/
-        ├── core/          AuthService (signals), interceptor, guard, API services, models
+        ├── core/          AuthService (signals), interceptor, guard(s), API services, models
         ├── features/
         │   ├── auth/      Login (Signal Forms)
-        │   └── tickets/   List / create / detail (Signal Forms, httpResource, signals)
-        └── shared/        Status/priority badges, live-updating relative-time component
+        │   ├── tickets/   List / create / detail (Signal Forms, httpResource, signals)
+        │   └── sla/       SLA settings page (policies + escalation rules, Signal Forms,
+        │                  manager/admin-only route)
+        └── shared/        Status/priority/SLA-status badges, live-updating relative-time and
+                           SLA-countdown components
 ```
 
 **Backend stack**: Spring Boot 4.2, Spring Security (HTTP Basic, stateless, role-based
@@ -103,15 +111,42 @@ directly.
       role, create/edit/comment on tickets, confirm role-based visibility and optimistic
       locking) — see `docs/screenshots/`.
 
-### Phase 2 — SLA engine (next session)
-- [ ] `SlaPolicy` entity (per priority: first-response target, resolution target).
-- [ ] Business-hours calendar + pause rules (e.g. while `PENDING_CUSTOMER`).
-- [ ] Scheduled job computing live countdowns, warning thresholds, breach recording.
-- [ ] Escalation rules (reassign / raise priority / notify team lead), editable by managers.
-- [ ] JUnit 5 + Spring test slices for the SLA engine, including time-travel tests against
-      the injectable `Clock`.
-- [ ] Angular: live SLA countdown timers on ticket list/detail, escalation rule editor
-      (Signal Forms).
+### Phase 2 — SLA engine ✅ done (this session)
+- [x] `SlaPolicy` (one row per priority, manager-editable, `@Version`-locked) and
+      `EscalationRule` (one row per priority, manager-editable) entities + seed rows in
+      `V2__sla_engine.sql`. `Team.teamLead` added (nullable FK to `AppUser`) as the
+      escalation target.
+- [x] `TicketSla` entity (one row per ticket, shared PK via `@MapsId`): snapshots the
+      target minutes from the policy in effect at creation (later policy edits don't
+      retroactively change open tickets), tracks `firstResponseDueAt`/`resolutionDueAt`,
+      `firstRespondedAt`/`resolvedAt`, `pausedAt`, breach flags, and `escalated`.
+- [x] `BusinessHoursCalendar` (Mon–Fri 09:00–17:00 UTC, no holidays): pure
+      `businessMinutesBetween`/`addBusinessMinutes` functions, so it and everything built
+      on it works with any fixed/injectable `Clock` the tester wants to time-travel.
+- [x] `SlaService`: creates the SLA row on ticket creation, pauses/resumes the clock
+      around `PENDING_CUSTOMER` (shifting due dates forward by the paused business time),
+      records first response and resolution (resolution clears if a ticket is reopened),
+      and computes the live `SlaStatus` per metric (`ON_TRACK`/`WARNING`/`PAUSED`/
+      `BREACHED`/`MET` — precedence: a recorded breach always wins, even over a later
+      pause or completion).
+- [x] `SlaMonitorScheduler`: `@Scheduled` job (default every 60s, `app.sla.scheduler.*`
+      properties) that flags breaches on open tickets and applies the ticket priority's
+      `EscalationRule` exactly once per ticket (raise priority / reassign to team lead /
+      notify team lead — reassign and notify are no-ops if the team has no lead).
+- [x] REST API: `GET/PUT /api/sla-policies[/​{priority}]`,
+      `GET/PUT /api/escalation-rules[/​{priority}]` (GET: agent+, PUT: manager/admin,
+      optimistic-locked). `TicketSummaryDto`/`TicketDetailDto` carry an `sla` summary.
+- [x] Angular: `SlaStatusBadgeComponent` + `SlaCountdownComponent` (same signal+interval
+      pattern as `RelativeTimeComponent`), SLA column on the ticket list, an SLA card on
+      ticket detail, and a manager/admin-only `/sla-settings` page (Signal Forms) to edit
+      policies and escalation rules — gated by a new `managerGuard`.
+- [x] Manually verified against the real backend (not just builds): policy/rule CRUD incl.
+      403s and 409s, pause/resume on status change, resolve/reopen, and the full UI flow
+      through a headless browser (ticket list SLA column, ticket detail SLA card, SLA
+      settings page edit-and-persist, nav link hidden from non-managers).
+- Known limitation: an agent/manager/admin who files their own ticket and later comments
+  on it will have that comment count as "first response" (the app doesn't track
+  requester-is-staff as a special case — out of scope for this phase).
 
 ### Phase 3 — Manager dashboard & deeper auditing (future session)
 - [ ] Dashboard: open tickets by status/priority, SLA compliance, breach counts, average
@@ -126,13 +161,16 @@ directly.
 
 ## Where to resume
 
-Start Phase 2: add the `SlaPolicy` domain/migration, the business-hours calendar
-abstraction, and the scheduled countdown job in `backend/src/main/java/com/supportdesk/backend/`
-(a new `sla` package alongside `domain`/`service`). Reuse the existing `Clock` bean
-(`config/ClockConfig`) for all time math so the time-travel tests the tester will write
-can inject a fixed/controllable clock. Extend `TicketDetailDto` with an SLA summary once
-the entity exists, and add the live countdown component in
-`frontend/src/app/shared/` next to `relative-time.component.ts`, which already
-establishes the signal + interval pattern it will reuse.
+Start Phase 3: the manager dashboard. Suggested shape: a new read-only
+`DashboardService`/`DashboardController` (`GET /api/dashboard`) aggregating open ticket
+counts by status/priority, SLA compliance (met vs. breached, using the same
+`SlaMonitorScheduler`/`SlaService` breach flags already persisted on `TicketSla` —
+no new tracking needed), and average first-response/resolution times (business-minutes
+elapsed, reusing `BusinessHoursCalendar`). Angular: a `features/dashboard/` page with a
+manager/admin-only route (reuse `managerGuard`), charts/stat tiles per the `dataviz`
+skill's design-system guidance, linked from the nav alongside "SLA settings". Also
+pick up the still-open Phase 3 items: richer audit trail coverage and the attachment
+upload flow (metadata already modeled since Phase 1, in `TicketAttachment`/
+`AttachmentDto`, but there's no upload endpoint yet).
 
 STATUS: IN_PROGRESS

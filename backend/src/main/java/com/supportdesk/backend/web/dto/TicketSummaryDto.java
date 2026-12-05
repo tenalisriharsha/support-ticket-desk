@@ -14,5 +14,6 @@ public record TicketSummaryDto(
         UserSummaryDto assignee,
         TeamDto team,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        SlaSummaryDto sla) {
 }

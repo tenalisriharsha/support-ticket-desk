@@ -4,6 +4,8 @@ export type TicketStatus = 'NEW' | 'OPEN' | 'PENDING_CUSTOMER' | 'RESOLVED' | 'C
 
 export type TicketPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
+export type SlaStatus = 'ON_TRACK' | 'WARNING' | 'PAUSED' | 'BREACHED' | 'MET';
+
 export interface UserSummary {
   id: number;
   email: string;
@@ -23,6 +25,17 @@ export interface Category {
   description: string | null;
 }
 
+export interface SlaSummary {
+  firstResponseDueAt: string;
+  firstRespondedAt: string | null;
+  firstResponseStatus: SlaStatus;
+  resolutionDueAt: string;
+  resolvedAt: string | null;
+  resolutionStatus: SlaStatus;
+  paused: boolean;
+  escalated: boolean;
+}
+
 export interface TicketSummary {
   id: number;
   title: string;
@@ -34,6 +47,7 @@ export interface TicketSummary {
   team: Team | null;
   createdAt: string;
   updatedAt: string;
+  sla?: SlaSummary | null;
 }
 
 export interface Comment {
@@ -100,6 +114,40 @@ export interface TicketUpdateRequest {
 export interface CommentCreateRequest {
   body: string;
   internal: boolean;
+}
+
+export interface SlaPolicy {
+  id: number;
+  priority: TicketPriority;
+  firstResponseMinutes: number;
+  resolutionMinutes: number;
+  warningThresholdPercent: number;
+  version: number;
+}
+
+export interface SlaPolicyUpdateRequest {
+  firstResponseMinutes: number;
+  resolutionMinutes: number;
+  warningThresholdPercent: number;
+  version: number;
+}
+
+export interface EscalationRule {
+  id: number;
+  priority: TicketPriority;
+  enabled: boolean;
+  raisePriorityOnBreach: boolean;
+  reassignToTeamLeadOnBreach: boolean;
+  notifyTeamLeadOnBreach: boolean;
+  version: number;
+}
+
+export interface EscalationRuleUpdateRequest {
+  enabled: boolean;
+  raisePriorityOnBreach: boolean;
+  reassignToTeamLeadOnBreach: boolean;
+  notifyTeamLeadOnBreach: boolean;
+  version: number;
 }
 
 export interface ApiError {
