@@ -4,11 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.supportdesk.backend.domain.AppUser;
 import com.supportdesk.backend.domain.Role;
+import com.supportdesk.backend.domain.Team;
 import com.supportdesk.backend.repository.AppUserRepository;
 import com.supportdesk.backend.repository.CategoryRepository;
+import com.supportdesk.backend.repository.EscalationRuleRepository;
+import com.supportdesk.backend.repository.SlaPolicyRepository;
 import com.supportdesk.backend.repository.TeamRepository;
 import com.supportdesk.backend.repository.TicketCommentRepository;
 import com.supportdesk.backend.repository.TicketRepository;
+import com.supportdesk.backend.repository.TicketSlaRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,6 +51,15 @@ class SeedDataLoaderTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private SlaPolicyRepository slaPolicyRepository;
+
+    @Autowired
+    private EscalationRuleRepository escalationRuleRepository;
+
+    @Autowired
+    private TicketSlaRepository ticketSlaRepository;
+
     @Test
     void seedsTeamsCategoriesUsersTicketsAndComments() {
         assertThat(teamRepository.count()).isEqualTo(2);
@@ -80,6 +93,32 @@ class SeedDataLoaderTest {
         AppUser admin = appUserRepository.findByEmail("admin@supportdesk.test").orElseThrow();
         assertThat(admin.getPasswordHash()).isNotEqualTo("admin123");
         assertThat(passwordEncoder.matches("admin123", admin.getPasswordHash())).isTrue();
+    }
+
+    @Test
+    void platformTeamHasALeadButBillingTeamDoesNot() {
+        Team platform = teamRepository.findAll().stream()
+                .filter(t -> t.getName().equals("Platform")).findFirst().orElseThrow();
+        Team billing = teamRepository.findAll().stream()
+                .filter(t -> t.getName().equals("Billing")).findFirst().orElseThrow();
+        AppUser manager = appUserRepository.findByEmail("manager@supportdesk.test").orElseThrow();
+
+        // teamLead is a lazy association; comparing ids (rather than a lazily-loaded field
+        // like email) avoids needing an open Hibernate session outside a transaction.
+        assertThat(platform.getTeamLead()).isNotNull();
+        assertThat(platform.getTeamLead().getId()).isEqualTo(manager.getId());
+        assertThat(billing.getTeamLead()).isNull();
+    }
+
+    @Test
+    void seedsFourSlaPoliciesAndFourEscalationRules() {
+        assertThat(slaPolicyRepository.count()).isEqualTo(4);
+        assertThat(escalationRuleRepository.count()).isEqualTo(4);
+    }
+
+    @Test
+    void seedsAnSlaTrackingRowForEverySeededTicket() {
+        assertThat(ticketSlaRepository.count()).isEqualTo(ticketRepository.count());
     }
 
     @Test
