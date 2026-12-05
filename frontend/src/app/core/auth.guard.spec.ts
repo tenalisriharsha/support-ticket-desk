@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { authGuard } from './auth.guard';
+import { authGuard, managerGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 describe('authGuard', () => {
@@ -64,5 +64,64 @@ describe('authGuard', () => {
 
     expect(resolved()).toBe(true);
     expect(result).toBe(true);
+  });
+});
+
+describe('managerGuard', () => {
+  function runGuard() {
+    return TestBed.runInInjectionContext(() => managerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+  });
+
+  it('allows navigation for a manager', async () => {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { ensureInitialized: async () => {}, currentUser: signal({ role: 'MANAGER' }) },
+    });
+
+    expect(await runGuard()).toBe(true);
+  });
+
+  it('allows navigation for an admin', async () => {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { ensureInitialized: async () => {}, currentUser: signal({ role: 'ADMIN' }) },
+    });
+
+    expect(await runGuard()).toBe(true);
+  });
+
+  it('redirects a customer to /tickets', async () => {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { ensureInitialized: async () => {}, currentUser: signal({ role: 'CUSTOMER' }) },
+    });
+
+    const result = (await runGuard()) as UrlTree;
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(result.toString()).toBe('/tickets');
+  });
+
+  it('redirects an agent to /tickets', async () => {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { ensureInitialized: async () => {}, currentUser: signal({ role: 'AGENT' }) },
+    });
+
+    const result = (await runGuard()) as UrlTree;
+
+    expect(result.toString()).toBe('/tickets');
+  });
+
+  it('redirects when there is no current user at all', async () => {
+    TestBed.overrideProvider(AuthService, {
+      useValue: { ensureInitialized: async () => {}, currentUser: signal(null) },
+    });
+
+    const result = (await runGuard()) as UrlTree;
+
+    expect(result.toString()).toBe('/tickets');
   });
 });
