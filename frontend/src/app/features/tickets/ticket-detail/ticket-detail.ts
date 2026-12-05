@@ -6,8 +6,9 @@ import { AuthService } from '../../../core/auth.service';
 import { LookupService } from '../../../core/lookup.service';
 import { TicketDetail as TicketDetailModel, TicketPriority, TicketStatus } from '../../../core/models';
 import { TicketsApiService } from '../../../core/tickets-api.service';
-import { PriorityBadgeComponent, StatusBadgeComponent } from '../../../shared/badge.component';
+import { PriorityBadgeComponent, SlaStatusBadgeComponent, StatusBadgeComponent } from '../../../shared/badge.component';
 import { RelativeTimeComponent } from '../../../shared/relative-time.component';
+import { SlaCountdownComponent } from '../../../shared/sla-countdown.component';
 
 interface TicketEditModel {
   title: string;
@@ -36,7 +37,14 @@ const commentSchema = schema<CommentFormModel>((path) => {
 
 @Component({
   selector: 'app-ticket-detail',
-  imports: [FormField, StatusBadgeComponent, PriorityBadgeComponent, RelativeTimeComponent],
+  imports: [
+    FormField,
+    StatusBadgeComponent,
+    PriorityBadgeComponent,
+    SlaStatusBadgeComponent,
+    RelativeTimeComponent,
+    SlaCountdownComponent,
+  ],
   templateUrl: './ticket-detail.html',
 })
 export class TicketDetailPage {

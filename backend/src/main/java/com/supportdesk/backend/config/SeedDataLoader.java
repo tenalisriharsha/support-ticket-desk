@@ -8,12 +8,14 @@ import com.supportdesk.backend.domain.Ticket;
 import com.supportdesk.backend.domain.TicketComment;
 import com.supportdesk.backend.domain.TicketPriority;
 import com.supportdesk.backend.domain.TicketStatus;
+import com.supportdesk.backend.domain.TicketSla;
 import com.supportdesk.backend.repository.AppUserRepository;
 import com.supportdesk.backend.repository.CategoryRepository;
 import com.supportdesk.backend.repository.TeamRepository;
 import com.supportdesk.backend.repository.TicketCommentRepository;
 import com.supportdesk.backend.repository.TicketRepository;
 import com.supportdesk.backend.service.ActivityLogService;
+import com.supportdesk.backend.sla.SlaService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,6 +40,7 @@ public class SeedDataLoader implements ApplicationRunner {
     private final TicketRepository ticketRepository;
     private final TicketCommentRepository ticketCommentRepository;
     private final ActivityLogService activityLogService;
+    private final SlaService slaService;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
@@ -48,6 +51,7 @@ public class SeedDataLoader implements ApplicationRunner {
             TicketRepository ticketRepository,
             TicketCommentRepository ticketCommentRepository,
             ActivityLogService activityLogService,
+            SlaService slaService,
             PasswordEncoder passwordEncoder,
             Clock clock) {
         this.appUserRepository = appUserRepository;
@@ -56,6 +60,7 @@ public class SeedDataLoader implements ApplicationRunner {
         this.ticketRepository = ticketRepository;
         this.ticketCommentRepository = ticketCommentRepository;
         this.activityLogService = activityLogService;
+        this.slaService = slaService;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
@@ -80,6 +85,11 @@ public class SeedDataLoader implements ApplicationRunner {
         AppUser customer = save(user("customer@supportdesk.test", "Cam Customer", "customer123", Role.CUSTOMER, null));
         AppUser customer2 = save(user("jordan@supportdesk.test", "Jordan Rivera", "customer123", Role.CUSTOMER, null));
 
+        // The Platform team has a lead the SLA scheduler can escalate breaches to; Billing
+        // intentionally does not, to demo that escalation no-ops gracefully without one.
+        platformTeam.setTeamLead(manager);
+        teamRepository.save(platformTeam);
+
         Instant now = clock.instant();
 
         Ticket t1 = save(ticket("Cannot log in after password reset", "I reset my password but the new one is "
@@ -88,27 +98,40 @@ public class SeedDataLoader implements ApplicationRunner {
         comment(t1, customer, "Tried resetting twice, same error both times.", false, now.minus(Duration.ofHours(4)));
         comment(t1, agent, "Checked the auth logs, looks like an expired reset token. Investigating.", true,
                 now.minus(Duration.ofHours(3)));
+        TicketSla sla1 = slaService.createForTicket(t1, t1.getCreatedAt());
+        slaService.recordFirstResponseIfNeeded(sla1, now.minus(Duration.ofHours(3)));
 
         Ticket t2 = save(ticket("Invoice #4821 shows the wrong tax amount", "The tax line on our October invoice "
                 + "doesn't match our contracted rate.", TicketStatus.PENDING_CUSTOMER, TicketPriority.MEDIUM,
                 billingCategory, customer2, billingAgent, billingTeam, now.minus(Duration.ofDays(1))));
         comment(t2, billingAgent, "Could you confirm the contract ID so I can check the rate table?", false,
                 now.minus(Duration.ofHours(20)));
+        TicketSla sla2 = slaService.createForTicket(t2, t2.getCreatedAt());
+        slaService.recordFirstResponseIfNeeded(sla2, now.minus(Duration.ofHours(20)));
+        slaService.handleStatusChange(sla2, TicketStatus.NEW, TicketStatus.PENDING_CUSTOMER,
+                now.minus(Duration.ofHours(19)));
 
         Ticket t3 = save(ticket("Dashboard charts fail to load", "The analytics dashboard spins forever and never "
                 + "renders any charts.", TicketStatus.NEW, TicketPriority.URGENT, bugCategory, customer, null, null,
                 now.minus(Duration.ofMinutes(45))));
+        slaService.createForTicket(t3, t3.getCreatedAt());
 
         Ticket t4 = save(ticket("Feature request: dark mode", "Would love a dark theme option for the customer "
                 + "portal.", TicketStatus.RESOLVED, TicketPriority.LOW, accountCategory, customer2, agent,
                 platformTeam, now.minus(Duration.ofDays(6))));
         comment(t4, agent, "Added to the roadmap, closing this ticket as resolved for now.", false,
                 now.minus(Duration.ofDays(1)));
+        TicketSla sla4 = slaService.createForTicket(t4, t4.getCreatedAt());
+        slaService.recordFirstResponseIfNeeded(sla4, now.minus(Duration.ofDays(1)));
+        slaService.handleStatusChange(sla4, TicketStatus.OPEN, TicketStatus.RESOLVED, now.minus(Duration.ofDays(1)));
 
         Ticket t5 = save(ticket("Duplicate charge on my card", "I was charged twice for the same subscription "
                 + "renewal this month.", TicketStatus.CLOSED, TicketPriority.HIGH, billingCategory, customer,
                 billingAgent, billingTeam, now.minus(Duration.ofDays(10))));
         comment(t5, billingAgent, "Refund issued for the duplicate charge.", false, now.minus(Duration.ofDays(9)));
+        TicketSla sla5 = slaService.createForTicket(t5, t5.getCreatedAt());
+        slaService.recordFirstResponseIfNeeded(sla5, now.minus(Duration.ofDays(9)));
+        slaService.handleStatusChange(sla5, TicketStatus.OPEN, TicketStatus.CLOSED, now.minus(Duration.ofDays(9)));
 
         activityLogService.record(t1, agent, "CREATED", "Seed data");
         activityLogService.record(t2, billingAgent, "CREATED", "Seed data");

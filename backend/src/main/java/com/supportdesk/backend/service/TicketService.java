@@ -15,14 +15,20 @@ import com.supportdesk.backend.repository.TeamRepository;
 import com.supportdesk.backend.repository.TicketAttachmentRepository;
 import com.supportdesk.backend.repository.TicketCommentRepository;
 import com.supportdesk.backend.repository.TicketRepository;
+import com.supportdesk.backend.repository.TicketSlaRepository;
 import com.supportdesk.backend.repository.TicketSpecifications;
+import com.supportdesk.backend.sla.SlaService;
 import com.supportdesk.backend.web.TicketMapper;
+import com.supportdesk.backend.web.dto.SlaSummaryDto;
 import com.supportdesk.backend.web.dto.TicketCreateRequest;
 import com.supportdesk.backend.web.dto.TicketDetailDto;
 import com.supportdesk.backend.web.dto.TicketSummaryDto;
 import com.supportdesk.backend.web.dto.TicketUpdateRequest;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -42,6 +48,8 @@ public class TicketService {
     private final TicketAttachmentRepository ticketAttachmentRepository;
     private final ActivityLogRepository activityLogRepository;
     private final ActivityLogService activityLogService;
+    private final TicketSlaRepository ticketSlaRepository;
+    private final SlaService slaService;
     private final TicketMapper mapper;
     private final Clock clock;
 
@@ -54,6 +62,8 @@ public class TicketService {
             TicketAttachmentRepository ticketAttachmentRepository,
             ActivityLogRepository activityLogRepository,
             ActivityLogService activityLogService,
+            TicketSlaRepository ticketSlaRepository,
+            SlaService slaService,
             TicketMapper mapper,
             Clock clock) {
         this.ticketRepository = ticketRepository;
@@ -64,6 +74,8 @@ public class TicketService {
         this.ticketAttachmentRepository = ticketAttachmentRepository;
         this.activityLogRepository = activityLogRepository;
         this.activityLogService = activityLogService;
+        this.ticketSlaRepository = ticketSlaRepository;
+        this.slaService = slaService;
         this.mapper = mapper;
         this.clock = clock;
     }
@@ -85,7 +97,15 @@ public class TicketService {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("requester").get("id"), effectiveRequesterId));
         }
 
-        return ticketRepository.findAll(spec, pageable).map(mapper::toSummary);
+        Page<Ticket> page = ticketRepository.findAll(spec, pageable);
+        List<Long> ticketIds = page.getContent().stream().map(Ticket::getId).toList();
+        Instant now = clock.instant();
+        Map<Long, SlaSummaryDto> slaByTicketId = new HashMap<>();
+        for (var sla : ticketSlaRepository.findByTicketIdIn(ticketIds)) {
+            slaByTicketId.put(sla.getTicketId(), slaService.buildSummary(sla, now));
+        }
+
+        return page.map(ticket -> mapper.toSummary(ticket, slaByTicketId.get(ticket.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -110,6 +130,7 @@ public class TicketService {
         ticket.setUpdatedAt(clock.instant());
 
         ticket = ticketRepository.save(ticket);
+        slaService.createForTicket(ticket, ticket.getCreatedAt());
         activityLogService.record(ticket, requester, "CREATED", "Ticket created with priority " + ticket.getPriority());
 
         return toDetailDto(ticket, requester);
@@ -124,6 +145,8 @@ public class TicketService {
 
         Category category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category " + request.categoryId() + " not found"));
+
+        TicketStatus oldStatus = ticket.getStatus();
 
         StringBuilder changeSummary = new StringBuilder();
         if (ticket.getStatus() != request.status()) {
@@ -171,6 +194,11 @@ public class TicketService {
 
         ticket = ticketRepository.saveAndFlush(ticket);
 
+        if (oldStatus != request.status()) {
+            ticketSlaRepository.findByTicketId(ticket.getId())
+                    .ifPresent(sla -> slaService.handleStatusChange(sla, oldStatus, request.status(), clock.instant()));
+        }
+
         if (!changeSummary.isEmpty()) {
             activityLogService.record(ticket, actor, "UPDATED", changeSummary.toString().trim());
         }
@@ -210,6 +238,9 @@ public class TicketService {
                 ticketAttachmentRepository.findByTicketIdOrderByCreatedAtAsc(ticket.getId());
         List<com.supportdesk.backend.domain.ActivityLog> activity =
                 activityLogRepository.findByTicketIdOrderByCreatedAtAsc(ticket.getId());
-        return mapper.toDetail(ticket, comments, attachments, activity, includeInternal);
+        SlaSummaryDto sla = ticketSlaRepository.findByTicketId(ticket.getId())
+                .map(s -> slaService.buildSummary(s, clock.instant()))
+                .orElse(null);
+        return mapper.toDetail(ticket, comments, attachments, activity, includeInternal, sla);
     }
 }

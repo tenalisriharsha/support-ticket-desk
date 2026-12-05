@@ -47,6 +47,7 @@
         <th>Priority</th>
         <th>Requester</th>
         <th>Assignee</th>
+        <th>SLA</th>
         <th>Updated</th>
       </tr>
     </thead>
@@ -58,6 +59,16 @@
           <td><app-priority-badge [value]="ticket.priority" /></td>
           <td>{{ ticket.requester.fullName }}</td>
           <td>{{ ticket.assignee?.fullName ?? '—' }}</td>
+          <td>
+            @if (ticket.sla) {
+              <app-sla-status-badge [value]="ticket.sla.resolutionStatus" />
+              @if (!ticket.sla.resolvedAt) {
+                <app-sla-countdown [dueAt]="ticket.sla.resolutionDueAt" />
+              }
+            } @else {
+              <span class="muted">—</span>
+            }
+          </td>
           <td><app-relative-time [date]="ticket.updatedAt" /></td>
         </tr>
       }

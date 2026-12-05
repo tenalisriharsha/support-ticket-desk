@@ -4,8 +4,9 @@ import { RouterLink } from '@angular/router';
 import { API_BASE_URL } from '../../../core/api-config';
 import { AuthService } from '../../../core/auth.service';
 import { Page, TicketPriority, TicketStatus, TicketSummary } from '../../../core/models';
-import { PriorityBadgeComponent, StatusBadgeComponent } from '../../../shared/badge.component';
+import { PriorityBadgeComponent, SlaStatusBadgeComponent, StatusBadgeComponent } from '../../../shared/badge.component';
 import { RelativeTimeComponent } from '../../../shared/relative-time.component';
+import { SlaCountdownComponent } from '../../../shared/sla-countdown.component';
 
 const STATUSES: TicketStatus[] = ['NEW', 'OPEN', 'PENDING_CUSTOMER', 'RESOLVED', 'CLOSED'];
 const PRIORITIES: TicketPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
@@ -13,7 +14,14 @@ const PAGE_SIZE = 10;
 
 @Component({
   selector: 'app-ticket-list',
-  imports: [RouterLink, StatusBadgeComponent, PriorityBadgeComponent, RelativeTimeComponent],
+  imports: [
+    RouterLink,
+    StatusBadgeComponent,
+    PriorityBadgeComponent,
+    SlaStatusBadgeComponent,
+    RelativeTimeComponent,
+    SlaCountdownComponent,
+  ],
   templateUrl: './ticket-list.html',
 })
 export class TicketList {

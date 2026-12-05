@@ -80,3 +80,46 @@ export class StatusBadgeComponent {
 export class PriorityBadgeComponent {
   readonly value = input.required<string>();
 }
+
+@Component({
+  selector: 'app-sla-status-badge',
+  template: `<span class="badge" [class]="'badge--sla-' + value().toLowerCase()">{{ label() }}</span>`,
+  styles: [
+    `
+      .badge {
+        display: inline-block;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+      }
+      .badge--sla-on_track {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .badge--sla-warning {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .badge--sla-paused {
+        background: #e5e7eb;
+        color: #374151;
+      }
+      .badge--sla-breached {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .badge--sla-met {
+        background: #dbeafe;
+        color: #1e40af;
+      }
+    `,
+  ],
+})
+export class SlaStatusBadgeComponent {
+  readonly value = input.required<string>();
+  readonly label = computed(() => this.value().replace('_', ' '));
+}
