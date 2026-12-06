@@ -65,4 +65,37 @@ describe('TicketsApiService', () => {
 
     await expect(promise).resolves.toEqual({ id: 1 });
   });
+
+  it('uploadAttachment() POSTs multipart form data to /api/tickets/{id}/attachments under the "file" field', async () => {
+    const file = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    const promise = service.uploadAttachment(7, file);
+
+    const req = httpMock.expectOne(`${API_BASE_URL}/api/tickets/7/attachments`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeInstanceOf(FormData);
+    expect((req.request.body as FormData).get('file')).toBe(file);
+    const created = {
+      id: 1,
+      filename: 'notes.txt',
+      contentType: 'text/plain',
+      sizeBytes: 5,
+      uploadedBy: { id: 1, email: 'a@test.local', fullName: 'A', role: 'AGENT' },
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    req.flush(created);
+
+    await expect(promise).resolves.toEqual(created);
+  });
+
+  it('downloadAttachment() GETs /api/tickets/{id}/attachments/{attachmentId} as a blob', async () => {
+    const promise = service.downloadAttachment(7, 3);
+
+    const req = httpMock.expectOne(`${API_BASE_URL}/api/tickets/7/attachments/3`);
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    const blob = new Blob(['file contents'], { type: 'text/plain' });
+    req.flush(blob);
+
+    await expect(promise).resolves.toBe(blob);
+  });
 });
