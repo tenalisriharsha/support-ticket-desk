@@ -32,6 +32,9 @@ public class TicketAttachment {
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
 
+    @Column(nullable = false, columnDefinition = "BYTEA")
+    private byte[] content;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "uploaded_by_id", nullable = false)
     private AppUser uploadedBy;
@@ -77,6 +80,14 @@ public class TicketAttachment {
 
     public void setSizeBytes(long sizeBytes) {
         this.sizeBytes = sizeBytes;
+    }
+
+    public byte[] getContent() {
+        return content;
+    }
+
+    public void setContent(byte[] content) {
+        this.content = content;
     }
 
     public AppUser getUploadedBy() {

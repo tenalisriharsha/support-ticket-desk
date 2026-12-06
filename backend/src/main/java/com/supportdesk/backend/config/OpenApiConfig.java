@@ -15,8 +15,8 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Support Ticket Desk API")
-                        .description("Helpdesk REST API: tickets, comments, attachments metadata, "
-                                + "activity history and (in later phases) SLA tracking.")
+                        .description("Helpdesk REST API: tickets, comments, file attachments, activity "
+                                + "history, SLA tracking, and a manager dashboard.")
                         .version("v1")
                         .contact(new Contact().name("Support Ticket Desk")))
                 .components(new io.swagger.v3.oas.models.Components()
