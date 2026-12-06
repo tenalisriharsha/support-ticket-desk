@@ -36,7 +36,8 @@ support-ticket-desk/
 │       │                  EscalationRule, TicketSla, ...)
 │       ├── repository/    Spring Data repositories + Specification-based filtering
 │       ├── service/       Transactional business logic (TicketService, CommentService,
-│       │                  SlaPolicyService, EscalationRuleService, ...)
+│       │                  AttachmentService, DashboardService, SlaPolicyService,
+│       │                  EscalationRuleService, ...)
 │       ├── sla/           SLA business logic: BusinessHoursCalendar, SlaService (lifecycle:
 │       │                  create/pause/resume/record-response/build-summary), SlaMonitorScheduler
 │       │                  (periodic breach detection + escalation), SlaStatus enum
@@ -50,9 +51,12 @@ support-ticket-desk/
         ├── core/          AuthService (signals), interceptor, guard(s), API services, models
         ├── features/
         │   ├── auth/      Login (Signal Forms)
-        │   ├── tickets/   List / create / detail (Signal Forms, httpResource, signals)
-        │   └── sla/       SLA settings page (policies + escalation rules, Signal Forms,
-        │                  manager/admin-only route)
+        │   ├── tickets/   List / create / detail (Signal Forms, httpResource, signals,
+        │   │              attachment upload/download)
+        │   ├── sla/       SLA settings page (policies + escalation rules, Signal Forms,
+        │   │              manager/admin-only route)
+        │   └── dashboard/ Manager dashboard: stat tiles + status/priority bar charts
+        │                  (manager/admin-only route)
         └── shared/        Status/priority/SLA-status badges, live-updating relative-time and
                            SLA-countdown components
 ```
@@ -148,29 +152,66 @@ directly.
   on it will have that comment count as "first response" (the app doesn't track
   requester-is-staff as a special case — out of scope for this phase).
 
-### Phase 3 — Manager dashboard & deeper auditing (future session)
-- [ ] Dashboard: open tickets by status/priority, SLA compliance, breach counts, average
-      first-response/resolution times.
-- [ ] Richer audit trail coverage (assignment history, SLA events) surfaced in the UI.
-- [ ] Attachment upload flow (metadata already modeled in Phase 1).
+### Phase 3 — Manager dashboard & deeper auditing ✅ done (this session)
+- [x] `GET /api/dashboard` (`DashboardController`/`DashboardService`, manager/admin-only):
+      open ticket count, ticket counts by status (all 5) and by priority (open tickets
+      only), SLA compliance rate and breached count (reusing `SlaService.buildSummary`
+      per tracked ticket so the dashboard can never disagree with a ticket's own SLA
+      card), and average first-response/resolution time in business minutes (reusing
+      `BusinessHoursCalendar.businessMinutesBetween` against each `TicketSla`'s actual
+      response/resolution timestamps, not its target).
+- [x] Angular `features/dashboard/` page (`/dashboard`, manager/admin-only via
+      `managerGuard`): stat tiles (open tickets, SLA compliance %, breached count, avg
+      first response, avg resolution) and two horizontal bar lists (tickets by status,
+      open tickets by priority), colored consistently with the existing status/priority
+      badges. Linked from the nav alongside "SLA settings".
+- [x] File attachments: `TicketAttachment` now stores the uploaded bytes (`content`
+      `BYTEA` column, `V3__attachment_content.sql`). `POST /api/tickets/{id}/attachments`
+      (multipart, field `file`, 5 MB cap enforced by both Spring's multipart limits and
+      an explicit empty-file check) and `GET /api/tickets/{id}/attachments/{attachmentId}`
+      (raw bytes, correct content-type/filename) share the same visibility rule as the
+      ticket itself (a customer may only touch attachments on their own tickets).
+      Angular: an "Attachments" section on ticket detail (upload form + list with a
+      download link that fetches the blob through the authenticated `HttpClient` — a
+      plain `<a href>` would miss the Basic-auth interceptor — then triggers a browser
+      download via an object URL).
+- [x] Richer audit trail: no new work needed here — `TicketService.update` already
+      records every changed field (status/title/description/priority/category/team/
+      assignee) as its own activity entry, and `SlaMonitorScheduler` already records
+      `SLA_BREACHED`/`ESCALATED` entries; attachment upload now adds an
+      `ATTACHMENT_ADDED` entry alongside them.
+- [x] Manually verified against the real backend: dashboard aggregates match a hand
+      computation off the seed data (checked via `curl`), role checks (`403` for
+      customer on `/api/dashboard`, `403` for a customer touching another customer's
+      attachment, `200` for the owner), the 5 MB/empty-file upload rejections, and the
+      full UI flow through a headless browser (dashboard page, ticket-detail upload →
+      activity log entry → download round-trips the exact bytes).
+- Refreshed every screenshot in `docs/screenshots/` (the old set predated the SLA
+  column/card and the nav links entirely) and added dashboard + SLA-settings shots that
+  didn't exist before, ahead of the Phase 4 "screenshot refresh" item since the ticket
+  detail page changed enough this session to make the old ones misleading.
 
 ### Phase 4 — Polish & demo readiness (future session)
-- [ ] End-to-end flow test across backend + frontend.
-- [ ] Seed-data generator refinement for a larger, more realistic demo dataset.
-- [ ] Accessibility/UI polish, final README preview screenshots refresh.
+- [ ] End-to-end flow test across backend + frontend (owned by the tester agent; not
+      this session's job).
+- [ ] Seed-data generator refinement for a larger, more realistic demo dataset — current
+      seed data is only 5 tickets, which is enough to exercise every feature but makes
+      the dashboard's bar charts look thin (every status/priority count is 0 or 1).
+- [ ] Accessibility/UI polish pass (keyboard navigation, ARIA labels on the dashboard
+      bar charts and badges, focus management).
 
 ## Where to resume
 
-Start Phase 3: the manager dashboard. Suggested shape: a new read-only
-`DashboardService`/`DashboardController` (`GET /api/dashboard`) aggregating open ticket
-counts by status/priority, SLA compliance (met vs. breached, using the same
-`SlaMonitorScheduler`/`SlaService` breach flags already persisted on `TicketSla` —
-no new tracking needed), and average first-response/resolution times (business-minutes
-elapsed, reusing `BusinessHoursCalendar`). Angular: a `features/dashboard/` page with a
-manager/admin-only route (reuse `managerGuard`), charts/stat tiles per the `dataviz`
-skill's design-system guidance, linked from the nav alongside "SLA settings". Also
-pick up the still-open Phase 3 items: richer audit trail coverage and the attachment
-upload flow (metadata already modeled since Phase 1, in `TicketAttachment`/
-`AttachmentDto`, but there's no upload endpoint yet).
+Start Phase 4. The main remaining win is the seed-data generator: more tickets per
+priority/status/team (e.g. 20-30 instead of 5) would make the dashboard's bar charts and
+the ticket list's pagination actually demonstrate themselves — right now pagination
+never kicks in (5 tickets fit on one page) and every dashboard bar is the same length.
+`SeedDataLoader` already has the `ticket(...)` helper; extending it is mechanical. After
+that, do an accessibility pass (the dashboard bars are currently color + a `title`
+tooltip only — add visible numeric labels were missing, though the counts are already
+shown as direct labels so this is mostly ARIA roles and keyboard focus order) and update
+PROGRESS.md/README once that's done. Write DAILY_REPORT.md and flip STATUS to COMPLETE
+only once that's in and the full test suite (backend + frontend, run by the tester) is
+green.
 
 STATUS: IN_PROGRESS

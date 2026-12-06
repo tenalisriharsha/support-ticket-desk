@@ -17,8 +17,9 @@ Every ticket is tracked against an SLA: a business-hours-aware first-response an
 resolution countdown (paused automatically while a ticket is waiting on the customer),
 with manager-editable targets per priority and escalation rules — raise the priority,
 reassign to the team's lead, or just flag it — that fire the first time either target is
-breached. A manager dashboard is planned for an upcoming phase — see
-[PROGRESS.md](PROGRESS.md) for the full roadmap.
+breached. Customers and staff can attach files to a ticket, and a manager dashboard
+summarizes open ticket counts, SLA compliance, and average response/resolution times
+across the whole desk.
 
 ## Quick start
 
@@ -55,12 +56,14 @@ The database resets every time the backend restarts, so feel free to experiment.
 
 | | |
 |---|---|
-| **Sign in** | **Ticket list** (filters, pagination) |
+| **Sign in** | **Ticket list** (filters, pagination, live SLA column) |
 | ![Login](docs/screenshots/01-login.png) | ![Ticket list](docs/screenshots/02-ticket-list.png) |
-| **New ticket** (Signal Forms) | **Ticket detail — agent view** |
+| **New ticket** (Signal Forms) | **Ticket detail — agent/manager view** (SLA card, attachments) |
 | ![New ticket](docs/screenshots/03-ticket-create.png) | ![Ticket detail agent view](docs/screenshots/04-ticket-detail-agent.png) |
-| **Ticket detail — customer view** (internal notes hidden) | **API docs** (OpenAPI / Swagger UI) |
-| ![Ticket detail customer view](docs/screenshots/05-ticket-detail-customer.png) | ![API docs](docs/screenshots/06-api-docs.png) |
+| **Ticket detail — customer view** (internal notes hidden) | **Manager dashboard** (status/priority breakdown, SLA compliance) |
+| ![Ticket detail customer view](docs/screenshots/05-ticket-detail-customer.png) | ![Dashboard](docs/screenshots/06-dashboard.png) |
+| **SLA settings** (policies + escalation rules) | **API docs** (OpenAPI / Swagger UI) |
+| ![SLA settings](docs/screenshots/07-sla-settings.png) | ![API docs](docs/screenshots/08-api-docs.png) |
 
 ## Features (Phase 1)
 
@@ -96,7 +99,22 @@ The database resets every time the backend restarts, so feel free to experiment.
 - **SLA settings page** — managers and admins edit policies and escalation rules per
   priority from `/sla-settings` (Signal Forms, optimistic locking).
 
-See [PROGRESS.md](PROGRESS.md) for the manager dashboard planned for a later phase.
+## Features (Phase 3 — dashboard and attachments)
+
+- **Manager dashboard** (`/dashboard`, manager/admin only) — open ticket count, ticket
+  counts by status and by priority (open tickets only), SLA compliance rate, the number
+  of breached SLAs, and average first-response/resolution time in business minutes.
+  Figures are computed live from the same SLA data the ticket detail page shows, so the
+  dashboard never drifts from what an individual ticket reports.
+- **File attachments** — customers and staff can attach a file (up to 5 MB) to any
+  ticket they can view, and download any attachment on it; uploads and downloads are
+  recorded in the ticket's activity log.
+- **Richer activity log** — every field changed on an update (status, priority, title,
+  description, category, team, assignee), SLA breaches, and escalations are each
+  recorded as their own activity entry, alongside ticket creation, comments, and
+  attachment uploads.
+
+See [PROGRESS.md](PROGRESS.md) for the full phase-by-phase history and what's next.
 
 ## Architecture
 
@@ -113,8 +131,8 @@ run against H2 for local/dev and in tests), springdoc-openapi, virtual threads e
 **Frontend**: Angular 22 with Signal Forms (`@angular/forms/signals`) for the login,
 ticket-create, ticket-edit and SLA settings forms; `httpResource` for reactive data
 loading; signals for local UI state (including live-updating relative-time and SLA
-countdown labels); lazy-loaded ticket and SLA-settings routes; a functional auth
-interceptor, an authentication route guard, and a manager/admin-only route guard.
+countdown labels); lazy-loaded ticket, dashboard and SLA-settings routes; a functional
+auth interceptor, an authentication route guard, and a manager/admin-only route guard.
 
 The SLA engine lives in `backend/src/main/java/com/supportdesk/backend/sla/`
 (`BusinessHoursCalendar`, `SlaService`, `SlaMonitorScheduler`) alongside the
@@ -136,12 +154,15 @@ base64(email:password)`) using the seeded demo accounts above.
 | `POST` | `/api/tickets` | Create a ticket: `{ title, description, priority, categoryId }`. |
 | `PUT` | `/api/tickets/{id}` | Full update: `{ title, description, status, priority, categoryId, assigneeId, teamId, version }`. Requires agent/manager/admin. `409` if `version` is stale. |
 | `POST` | `/api/tickets/{id}/comments` | Add a comment: `{ body, internal }`. Only agents/managers/admins may set `internal: true`. The first non-customer comment on a ticket records its first-response time. |
+| `POST` | `/api/tickets/{id}/attachments` | Upload a file attachment (`multipart/form-data`, field `file`, max 5 MB). Customers may only attach to their own tickets. |
+| `GET` | `/api/tickets/{id}/attachments/{attachmentId}` | Download an attachment's raw bytes with its original filename and content type. Same visibility rules as the ticket itself. |
 | `GET` | `/api/categories` / `/api/teams` / `/api/agents` | Lookup lists for dropdowns. |
 | `GET` | `/api/me` | The authenticated user's profile. |
 | `GET` | `/api/sla-policies` | List the 4 SLA policies (one per priority). Requires agent/manager/admin. |
 | `PUT` | `/api/sla-policies/{priority}` | Update a policy: `{ firstResponseMinutes, resolutionMinutes, warningThresholdPercent, version }`. Requires manager/admin. `409` if `version` is stale. |
 | `GET` | `/api/escalation-rules` | List the 4 escalation rules (one per priority). Requires agent/manager/admin. |
 | `PUT` | `/api/escalation-rules/{priority}` | Update a rule: `{ enabled, raisePriorityOnBreach, reassignToTeamLeadOnBreach, notifyTeamLeadOnBreach, version }`. Requires manager/admin. `409` if `version` is stale. |
+| `GET` | `/api/dashboard` | Open ticket counts by status/priority, SLA compliance rate, breach count, and average first-response/resolution business minutes. Requires manager/admin. |
 | `GET` | `/v3/api-docs`, `/swagger-ui/index.html` | OpenAPI document and interactive docs. |
 | `GET` | `/actuator/health` | Health check (unauthenticated). |
 
@@ -155,10 +176,10 @@ springdoc-openapi · Angular 22 · Signal Forms · RxJS · TypeScript
 
 ## Status
 
-Phase 1 (project scaffold and core ticket/comment/activity functionality) and Phase 2
-(the SLA engine: business-hours countdowns, pause/resume, escalation rules) are
-complete. See [PROGRESS.md](PROGRESS.md) for the full phase-by-phase history and what's
-next.
+Phase 1 (project scaffold and core ticket/comment/activity functionality), Phase 2 (the
+SLA engine: business-hours countdowns, pause/resume, escalation rules), and Phase 3 (the
+manager dashboard and file attachments) are complete. See [PROGRESS.md](PROGRESS.md) for
+the full phase-by-phase history and what's next.
 
 ## License
 
