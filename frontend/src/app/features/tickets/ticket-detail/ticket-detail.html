@@ -132,6 +132,42 @@
   }
 
   <section class="card">
+    <h2>Attachments</h2>
+    <ul class="activity-list">
+      @for (attachment of ticket.attachments; track attachment.id) {
+        <li>
+          <button type="button" class="link-button" (click)="downloadAttachment(attachment.id, attachment.filename)">
+            {{ attachment.filename }}
+          </button>
+          ({{ formatFileSize(attachment.sizeBytes) }}) uploaded by {{ attachment.uploadedBy.fullName }}
+          <app-relative-time [date]="attachment.createdAt" />
+        </li>
+      } @empty {
+        <p class="muted">No attachments yet.</p>
+      }
+    </ul>
+
+    @if (downloadError()) {
+      <p class="field-error">{{ downloadError() }}</p>
+    }
+
+    <form class="card-form" (submit)="$event.preventDefault(); uploadAttachment()">
+      <label>
+        Add an attachment
+        <input type="file" (change)="onFileSelected($event)" />
+      </label>
+
+      @if (uploadError()) {
+        <p class="field-error">{{ uploadError() }}</p>
+      }
+
+      <button type="submit" [disabled]="uploading() || !selectedFile()">
+        {{ uploading() ? 'Uploading…' : 'Upload' }}
+      </button>
+    </form>
+  </section>
+
+  <section class="card">
     <h2>Comments</h2>
     @for (comment of ticket.comments; track comment.id) {
       <div class="comment" [class.comment--internal]="comment.internal">

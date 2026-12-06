@@ -150,6 +150,27 @@ export interface EscalationRuleUpdateRequest {
   version: number;
 }
 
+export interface StatusCount {
+  status: TicketStatus;
+  count: number;
+}
+
+export interface PriorityCount {
+  priority: TicketPriority;
+  count: number;
+}
+
+export interface DashboardSnapshot {
+  openTicketCount: number;
+  ticketsByStatus: StatusCount[];
+  openTicketsByPriority: PriorityCount[];
+  slaTrackedCount: number;
+  slaBreachedCount: number;
+  slaComplianceRate: number;
+  avgFirstResponseMinutes: number | null;
+  avgResolutionMinutes: number | null;
+}
+
 export interface ApiError {
   timestamp: string;
   status: number;

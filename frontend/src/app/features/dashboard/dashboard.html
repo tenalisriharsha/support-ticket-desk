@@ -1,0 +1,76 @@
+<div class="page-header">
+  <h1>Dashboard</h1>
+</div>
+
+@if (snapshotResource.isLoading() && !snapshotResource.hasValue()) {
+  <p class="muted">Loading dashboard…</p>
+}
+
+@if (snapshotResource.error()) {
+  <p class="field-error">Could not load the dashboard.</p>
+}
+
+@if (snapshotResource.hasValue()) {
+  @let snapshot = snapshotResource.value();
+
+  <div class="stat-tiles">
+    <div class="stat-tile">
+      <span class="stat-tile-value">{{ snapshot.openTicketCount }}</span>
+      <span class="stat-tile-label">Open tickets</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-tile-value">{{ snapshot.slaComplianceRate.toFixed(0) }}%</span>
+      <span class="stat-tile-label">SLA compliance</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-tile-value">{{ snapshot.slaBreachedCount }}</span>
+      <span class="stat-tile-label">Breached SLAs (of {{ snapshot.slaTrackedCount }})</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-tile-value">{{ formatMinutes(snapshot.avgFirstResponseMinutes) }}</span>
+      <span class="stat-tile-label">Avg first response (business time)</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-tile-value">{{ formatMinutes(snapshot.avgResolutionMinutes) }}</span>
+      <span class="stat-tile-label">Avg resolution (business time)</span>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2>Tickets by status</h2>
+    <div class="bar-chart">
+      @for (row of statusRows(); track row.status) {
+        <div class="bar-row" [title]="statusLabel(row.status) + ': ' + row.count">
+          <span class="bar-row-label">{{ statusLabel(row.status) }}</span>
+          <div class="bar-track">
+            <div
+              class="bar-fill"
+              [style.width]="barWidth(row.count, maxStatusCount())"
+              [style.background]="statusColor(row.status)"
+            ></div>
+          </div>
+          <span class="bar-row-count">{{ row.count }}</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Open tickets by priority</h2>
+    <div class="bar-chart">
+      @for (row of priorityRows(); track row.priority) {
+        <div class="bar-row" [title]="row.priority + ': ' + row.count">
+          <span class="bar-row-label">{{ row.priority }}</span>
+          <div class="bar-track">
+            <div
+              class="bar-fill"
+              [style.width]="barWidth(row.count, maxPriorityCount())"
+              [style.background]="priorityColor(row.priority)"
+            ></div>
+          </div>
+          <span class="bar-row-count">{{ row.count }}</span>
+        </div>
+      }
+    </div>
+  </section>
+}

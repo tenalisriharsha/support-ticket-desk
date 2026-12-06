@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from './api-config';
 import {
+  Attachment,
   Comment,
   CommentCreateRequest,
   TicketCreateRequest,
@@ -25,6 +26,22 @@ export class TicketsApiService {
   addComment(ticketId: number, request: CommentCreateRequest): Promise<Comment> {
     return firstValueFrom(
       this.http.post<Comment>(`${API_BASE_URL}/api/tickets/${ticketId}/comments`, request),
+    );
+  }
+
+  uploadAttachment(ticketId: number, file: File): Promise<Attachment> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return firstValueFrom(
+      this.http.post<Attachment>(`${API_BASE_URL}/api/tickets/${ticketId}/attachments`, formData),
+    );
+  }
+
+  downloadAttachment(ticketId: number, attachmentId: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${API_BASE_URL}/api/tickets/${ticketId}/attachments/${attachmentId}`, {
+        responseType: 'blob',
+      }),
     );
   }
 }

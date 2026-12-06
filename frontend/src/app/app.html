@@ -6,6 +6,7 @@
       <a routerLink="/tickets">Tickets</a>
       <a routerLink="/tickets/new">New ticket</a>
       @if (auth.currentUser()?.role === 'MANAGER' || auth.currentUser()?.role === 'ADMIN') {
+        <a routerLink="/dashboard">Dashboard</a>
         <a routerLink="/sla-settings">SLA settings</a>
       }
     </nav>
