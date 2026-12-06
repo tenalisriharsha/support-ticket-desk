@@ -15,6 +15,9 @@ public interface TicketSlaRepository extends JpaRepository<TicketSla, Long> {
 
     List<TicketSla> findByTicketIdIn(Collection<Long> ticketIds);
 
+    @Query("SELECT ts FROM TicketSla ts JOIN FETCH ts.ticket")
+    List<TicketSla> findAllWithTicket();
+
     @Query("""
             SELECT ts FROM TicketSla ts
             JOIN FETCH ts.ticket t
