@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadChildren: () => import('./features/tickets/tickets.routes').then((m) => m.TICKETS_ROUTES),
   },
   {
+    path: 'dashboard',
+    canActivate: [authGuard, managerGuard],
+    loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+  },
+  {
     path: 'sla-settings',
     canActivate: [authGuard, managerGuard],
     loadComponent: () => import('./features/sla/sla-settings/sla-settings').then((m) => m.SlaSettings),

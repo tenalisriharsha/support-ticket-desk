@@ -224,6 +224,17 @@ textarea {
   color: var(--color-muted);
 }
 
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .field-error {
   color: var(--color-danger);
   font-size: 0.85rem;
@@ -322,4 +333,70 @@ textarea {
 .demo-accounts ul {
   margin: 0.4rem 0 0;
   padding-left: 1.1rem;
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 1.1rem 1.25rem;
+}
+
+.stat-tile-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stat-tile-label {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.bar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.bar-row-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.bar-track {
+  background: var(--color-bg);
+  border-radius: 6px;
+  height: 0.9rem;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.2s ease;
+}
+
+.bar-row-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: right;
 }

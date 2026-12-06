@@ -90,6 +90,11 @@ export class TicketDetailPage {
   readonly commentSubmitting = signal(false);
   readonly commentError = signal<string | null>(null);
 
+  readonly selectedFile = signal<File | null>(null);
+  readonly uploading = signal(false);
+  readonly uploadError = signal<string | null>(null);
+  readonly downloadError = signal<string | null>(null);
+
   constructor() {
     effect(() => {
       if (!this.ticketResource.hasValue()) {
@@ -160,5 +165,58 @@ export class TicketDetailPage {
     } finally {
       this.commentSubmitting.set(false);
     }
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.selectedFile.set(input.files?.[0] ?? null);
+  }
+
+  async uploadAttachment(): Promise<void> {
+    const file = this.selectedFile();
+    if (!this.ticketResource.hasValue() || !file) {
+      return;
+    }
+    const ticket = this.ticketResource.value();
+    this.uploading.set(true);
+    this.uploadError.set(null);
+    try {
+      await this.ticketsApi.uploadAttachment(ticket.id, file);
+      this.selectedFile.set(null);
+      this.ticketResource.reload();
+    } catch {
+      this.uploadError.set('Could not upload this file.');
+    } finally {
+      this.uploading.set(false);
+    }
+  }
+
+  async downloadAttachment(attachmentId: number, filename: string): Promise<void> {
+    if (!this.ticketResource.hasValue()) {
+      return;
+    }
+    const ticket = this.ticketResource.value();
+    this.downloadError.set(null);
+    try {
+      const blob = await this.ticketsApi.downloadAttachment(ticket.id, attachmentId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      this.downloadError.set('Could not download this file.');
+    }
+  }
+
+  formatFileSize(sizeBytes: number): string {
+    if (sizeBytes < 1024) {
+      return `${sizeBytes} B`;
+    }
+    if (sizeBytes < 1024 * 1024) {
+      return `${(sizeBytes / 1024).toFixed(1)} KB`;
+    }
+    return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 }
