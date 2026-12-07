@@ -6,19 +6,28 @@
 <div class="filter-bar">
   <input
     type="search"
+    aria-label="Search title or description"
     placeholder="Search title or description…"
     [value]="search()"
     (input)="onSearchInput($any($event.target).value)"
   />
 
-  <select [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)">
+  <select
+    aria-label="Filter by status"
+    [value]="statusFilter()"
+    (change)="onStatusChange($any($event.target).value)"
+  >
     <option value="">All statuses</option>
     @for (status of statuses; track status) {
       <option [value]="status">{{ status.replace('_', ' ') }}</option>
     }
   </select>
 
-  <select [value]="priorityFilter()" (change)="onPriorityChange($any($event.target).value)">
+  <select
+    aria-label="Filter by priority"
+    [value]="priorityFilter()"
+    (change)="onPriorityChange($any($event.target).value)"
+  >
     <option value="">All priorities</option>
     @for (priority of priorities; track priority) {
       <option [value]="priority">{{ priority }}</option>
@@ -53,7 +62,15 @@
     </thead>
     <tbody>
       @for (ticket of tickets(); track ticket.id) {
-        <tr [routerLink]="['/tickets', ticket.id]" class="ticket-row">
+        <tr
+          class="ticket-row"
+          role="link"
+          tabindex="0"
+          [attr.aria-label]="'Open ticket: ' + ticket.title"
+          (click)="openTicket(ticket.id)"
+          (keydown.enter)="openTicket(ticket.id)"
+          (keydown.space)="$event.preventDefault(); openTicket(ticket.id)"
+        >
           <td>{{ ticket.title }}</td>
           <td><app-status-badge [value]="ticket.status" /></td>
           <td><app-priority-badge [value]="ticket.priority" /></td>

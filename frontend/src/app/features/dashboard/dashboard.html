@@ -13,34 +13,56 @@
 @if (snapshotResource.hasValue()) {
   @let snapshot = snapshotResource.value();
 
-  <div class="stat-tiles">
-    <div class="stat-tile">
-      <span class="stat-tile-value">{{ snapshot.openTicketCount }}</span>
-      <span class="stat-tile-label">Open tickets</span>
+  <dl class="stat-tiles" role="list">
+    <div class="stat-tile" role="listitem" [attr.aria-label]="'Open tickets: ' + snapshot.openTicketCount">
+      <dd class="stat-tile-value">{{ snapshot.openTicketCount }}</dd>
+      <dt class="stat-tile-label">Open tickets</dt>
     </div>
-    <div class="stat-tile">
-      <span class="stat-tile-value">{{ snapshot.slaComplianceRate.toFixed(0) }}%</span>
-      <span class="stat-tile-label">SLA compliance</span>
+    <div
+      class="stat-tile"
+      role="listitem"
+      [attr.aria-label]="'SLA compliance: ' + snapshot.slaComplianceRate.toFixed(0) + '%'"
+    >
+      <dd class="stat-tile-value">{{ snapshot.slaComplianceRate.toFixed(0) }}%</dd>
+      <dt class="stat-tile-label">SLA compliance</dt>
     </div>
-    <div class="stat-tile">
-      <span class="stat-tile-value">{{ snapshot.slaBreachedCount }}</span>
-      <span class="stat-tile-label">Breached SLAs (of {{ snapshot.slaTrackedCount }})</span>
+    <div
+      class="stat-tile"
+      role="listitem"
+      [attr.aria-label]="'Breached SLAs: ' + snapshot.slaBreachedCount + ' of ' + snapshot.slaTrackedCount"
+    >
+      <dd class="stat-tile-value">{{ snapshot.slaBreachedCount }}</dd>
+      <dt class="stat-tile-label">Breached SLAs (of {{ snapshot.slaTrackedCount }})</dt>
     </div>
-    <div class="stat-tile">
-      <span class="stat-tile-value">{{ formatMinutes(snapshot.avgFirstResponseMinutes) }}</span>
-      <span class="stat-tile-label">Avg first response (business time)</span>
+    <div
+      class="stat-tile"
+      role="listitem"
+      [attr.aria-label]="'Average first response: ' + formatMinutes(snapshot.avgFirstResponseMinutes)"
+    >
+      <dd class="stat-tile-value">{{ formatMinutes(snapshot.avgFirstResponseMinutes) }}</dd>
+      <dt class="stat-tile-label">Avg first response (business time)</dt>
     </div>
-    <div class="stat-tile">
-      <span class="stat-tile-value">{{ formatMinutes(snapshot.avgResolutionMinutes) }}</span>
-      <span class="stat-tile-label">Avg resolution (business time)</span>
+    <div
+      class="stat-tile"
+      role="listitem"
+      [attr.aria-label]="'Average resolution: ' + formatMinutes(snapshot.avgResolutionMinutes)"
+    >
+      <dd class="stat-tile-value">{{ formatMinutes(snapshot.avgResolutionMinutes) }}</dd>
+      <dt class="stat-tile-label">Avg resolution (business time)</dt>
     </div>
-  </div>
+  </dl>
 
   <section class="card">
-    <h2>Tickets by status</h2>
-    <div class="bar-chart">
+    <h2 id="status-chart-heading">Tickets by status</h2>
+    <div class="bar-chart" role="list" aria-labelledby="status-chart-heading">
       @for (row of statusRows(); track row.status) {
-        <div class="bar-row" [title]="statusLabel(row.status) + ': ' + row.count">
+        <div
+          class="bar-row"
+          role="listitem"
+          tabindex="0"
+          [attr.aria-label]="statusLabel(row.status) + ': ' + row.count"
+          [title]="statusLabel(row.status) + ': ' + row.count"
+        >
           <span class="bar-row-label">{{ statusLabel(row.status) }}</span>
           <div class="bar-track">
             <div
@@ -56,10 +78,16 @@
   </section>
 
   <section class="card">
-    <h2>Open tickets by priority</h2>
-    <div class="bar-chart">
+    <h2 id="priority-chart-heading">Open tickets by priority</h2>
+    <div class="bar-chart" role="list" aria-labelledby="priority-chart-heading">
       @for (row of priorityRows(); track row.priority) {
-        <div class="bar-row" [title]="row.priority + ': ' + row.count">
+        <div
+          class="bar-row"
+          role="listitem"
+          tabindex="0"
+          [attr.aria-label]="row.priority + ': ' + row.count"
+          [title]="row.priority + ': ' + row.count"
+        >
           <span class="bar-row-label">{{ row.priority }}</span>
           <div class="bar-track">
             <div
