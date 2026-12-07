@@ -126,6 +126,46 @@ describe('Dashboard', () => {
     expect(fixture.componentInstance.statusLabel('OPEN')).toBe('OPEN');
   });
 
+  it('exposes the stat tiles as a labeled list for assistive technology', async () => {
+    const fixture = createAndLoad(snapshot());
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const list = root.querySelector('.stat-tiles');
+    expect(list?.getAttribute('role')).toBe('list');
+
+    const tiles = root.querySelectorAll('.stat-tile');
+    expect(tiles.length).toBe(5);
+    for (const tile of Array.from(tiles)) {
+      expect(tile.getAttribute('role')).toBe('listitem');
+      expect(tile.getAttribute('aria-label')).toBeTruthy();
+    }
+    expect(tiles[0].getAttribute('aria-label')).toBe('Open tickets: 3');
+    expect(tiles[2].getAttribute('aria-label')).toBe('Breached SLAs: 1 of 3');
+  });
+
+  it('exposes each bar chart as a labeled, keyboard-focusable list', async () => {
+    const fixture = createAndLoad(snapshot());
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const charts = root.querySelectorAll('.bar-chart');
+    expect(charts.length).toBe(2);
+    expect(charts[0].getAttribute('role')).toBe('list');
+    expect(charts[0].getAttribute('aria-labelledby')).toBe('status-chart-heading');
+    expect(charts[1].getAttribute('aria-labelledby')).toBe('priority-chart-heading');
+
+    const rows = root.querySelectorAll('.bar-row');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of Array.from(rows)) {
+      expect(row.getAttribute('role')).toBe('listitem');
+      expect(row.getAttribute('tabindex')).toBe('0');
+      expect(row.getAttribute('aria-label')).toBeTruthy();
+    }
+  });
+
   it('formatMinutes() renders null as an em dash, sub-hour as minutes, and hour+ as hours and minutes', () => {
     const fixture = TestBed.createComponent(Dashboard);
     const component = fixture.componentInstance;

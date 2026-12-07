@@ -1,8 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL } from '../../../core/api-config';
 import { Page, TicketSummary } from '../../../core/models';
 import { TicketList } from './ticket-list';
@@ -141,5 +141,92 @@ describe('TicketList', () => {
 
     expect(fixture.componentInstance.loadError()).toBeTruthy();
     expect(fixture.componentInstance.tickets()).toEqual([]);
+  });
+
+  it('labels the search box and filter selects for assistive technology', async () => {
+    const fixture = TestBed.createComponent(TicketList);
+    fixture.detectChanges();
+    httpMock.expectOne(() => true).flush(page([]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('input[type="search"]')?.getAttribute('aria-label')).toBe(
+      'Search title or description',
+    );
+    const selects = root.querySelectorAll('select');
+    expect(selects[0].getAttribute('aria-label')).toBe('Filter by status');
+    expect(selects[1].getAttribute('aria-label')).toBe('Filter by priority');
+  });
+
+  it('renders each ticket row as a keyboard-focusable link with a descriptive label', async () => {
+    const fixture = TestBed.createComponent(TicketList);
+    fixture.detectChanges();
+    httpMock.expectOne(() => true).flush(page([ticket(1, { title: 'Printer on fire' })]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('tr.ticket-row');
+    expect(row?.getAttribute('role')).toBe('link');
+    expect(row?.getAttribute('tabindex')).toBe('0');
+    expect(row?.getAttribute('aria-label')).toBe('Open ticket: Printer on fire');
+  });
+
+  it('openTicket() navigates to the ticket detail route', () => {
+    const fixture = TestBed.createComponent(TicketList);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.openTicket(7);
+
+    expect(navigate).toHaveBeenCalledWith(['/tickets', 7]);
+  });
+
+  it('clicking a ticket row navigates to that ticket', async () => {
+    const fixture = TestBed.createComponent(TicketList);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    httpMock.expectOne(() => true).flush(page([ticket(5)]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('tr.ticket-row') as HTMLElement;
+    row.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/tickets', 5]);
+  });
+
+  it('pressing Enter on a ticket row navigates to that ticket', async () => {
+    const fixture = TestBed.createComponent(TicketList);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    httpMock.expectOne(() => true).flush(page([ticket(9)]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('tr.ticket-row') as HTMLElement;
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    expect(navigate).toHaveBeenCalledWith(['/tickets', 9]);
+  });
+
+  it('pressing Space on a ticket row navigates to that ticket without scrolling the page', async () => {
+    const fixture = TestBed.createComponent(TicketList);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+    httpMock.expectOne(() => true).flush(page([ticket(11)]));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('tr.ticket-row') as HTMLElement;
+    const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    const preventDefault = vi.spyOn(event, 'preventDefault');
+    row.dispatchEvent(event);
+
+    expect(preventDefault).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/tickets', 11]);
   });
 });
