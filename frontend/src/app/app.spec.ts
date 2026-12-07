@@ -52,6 +52,29 @@ describe('App', () => {
     expect(text).toContain('Sign out');
   });
 
+  it('renders a skip-to-content link pointing at the main landmark', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const skipLink = root.querySelector('a.skip-link');
+    expect(skipLink).not.toBeNull();
+    expect(skipLink?.getAttribute('href')).toBe('#main-content');
+
+    const main = root.querySelector('main');
+    expect(main?.getAttribute('id')).toBe('main-content');
+    expect(main?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('labels the main navigation for assistive technology once signed in', () => {
+    currentUser.set(AGENT);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('nav');
+    expect(nav?.getAttribute('aria-label')).toBe('Main navigation');
+  });
+
   it('logout() clears the session and redirects to /login', async () => {
     currentUser.set(AGENT);
     const fixture = TestBed.createComponent(App);

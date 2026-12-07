@@ -128,4 +128,29 @@ describe('SlaSettings', () => {
     expect(fixture.componentInstance.ruleError()).not.toBeNull();
     httpMock.expectOne(`${API_BASE_URL}/api/escalation-rules`).flush([rule({ priority: 'HIGH', version: 3 })]);
   });
+
+  it('labels every policy input with its priority for assistive technology', () => {
+    const fixture = TestBed.createComponent(SlaSettings);
+    fixture.detectChanges();
+    httpMock.expectOne(`${API_BASE_URL}/api/sla-policies`).flush([]);
+    httpMock.expectOne(`${API_BASE_URL}/api/escalation-rules`).flush([]);
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('input[aria-label="LOW first response minutes"]')).not.toBeNull();
+    expect(root.querySelector('input[aria-label="URGENT resolution minutes"]')).not.toBeNull();
+    expect(root.querySelector('input[aria-label="HIGH warning threshold percent"]')).not.toBeNull();
+  });
+
+  it('labels every escalation rule checkbox with its priority for assistive technology', () => {
+    const fixture = TestBed.createComponent(SlaSettings);
+    fixture.detectChanges();
+    httpMock.expectOne(`${API_BASE_URL}/api/sla-policies`).flush([]);
+    httpMock.expectOne(`${API_BASE_URL}/api/escalation-rules`).flush([]);
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('input[aria-label="MEDIUM escalation enabled"]')).not.toBeNull();
+    expect(root.querySelector('input[aria-label="LOW raise priority on breach"]')).not.toBeNull();
+    expect(root.querySelector('input[aria-label="HIGH reassign to team lead on breach"]')).not.toBeNull();
+    expect(root.querySelector('input[aria-label="URGENT notify team lead on breach"]')).not.toBeNull();
+  });
 });
