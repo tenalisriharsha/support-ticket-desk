@@ -1,6 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { API_BASE_URL } from '../../../core/api-config';
 import { AuthService } from '../../../core/auth.service';
 import { Page, TicketPriority, TicketStatus, TicketSummary } from '../../../core/models';
@@ -26,6 +26,7 @@ const PAGE_SIZE = 10;
 })
 export class TicketList {
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly statuses = STATUSES;
   readonly priorities = PRIORITIES;
@@ -78,5 +79,9 @@ export class TicketList {
 
   nextPage(): void {
     this.page.update((p) => p + 1);
+  }
+
+  openTicket(id: number): void {
+    this.router.navigate(['/tickets', id]);
   }
 }

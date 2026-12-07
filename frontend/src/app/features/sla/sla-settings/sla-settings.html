@@ -27,9 +27,27 @@
       @for (priority of priorities; track priority) {
         <tr>
           <td>{{ priority }}</td>
-          <td><input type="number" [formField]="policyForm[priority].firstResponseMinutes" /></td>
-          <td><input type="number" [formField]="policyForm[priority].resolutionMinutes" /></td>
-          <td><input type="number" [formField]="policyForm[priority].warningThresholdPercent" /></td>
+          <td>
+            <input
+              type="number"
+              [attr.aria-label]="priority + ' first response minutes'"
+              [formField]="policyForm[priority].firstResponseMinutes"
+            />
+          </td>
+          <td>
+            <input
+              type="number"
+              [attr.aria-label]="priority + ' resolution minutes'"
+              [formField]="policyForm[priority].resolutionMinutes"
+            />
+          </td>
+          <td>
+            <input
+              type="number"
+              [attr.aria-label]="priority + ' warning threshold percent'"
+              [formField]="policyForm[priority].warningThresholdPercent"
+            />
+          </td>
           <td>
             <button type="button" (click)="savePolicy(priority)" [disabled]="savingPolicy() === priority">
               {{ savingPolicy() === priority ? 'Saving…' : 'Save' }}
@@ -67,10 +85,34 @@
       @for (priority of priorities; track priority) {
         <tr>
           <td>{{ priority }}</td>
-          <td><input type="checkbox" [formField]="ruleForm[priority].enabled" /></td>
-          <td><input type="checkbox" [formField]="ruleForm[priority].raisePriorityOnBreach" /></td>
-          <td><input type="checkbox" [formField]="ruleForm[priority].reassignToTeamLeadOnBreach" /></td>
-          <td><input type="checkbox" [formField]="ruleForm[priority].notifyTeamLeadOnBreach" /></td>
+          <td>
+            <input
+              type="checkbox"
+              [attr.aria-label]="priority + ' escalation enabled'"
+              [formField]="ruleForm[priority].enabled"
+            />
+          </td>
+          <td>
+            <input
+              type="checkbox"
+              [attr.aria-label]="priority + ' raise priority on breach'"
+              [formField]="ruleForm[priority].raisePriorityOnBreach"
+            />
+          </td>
+          <td>
+            <input
+              type="checkbox"
+              [attr.aria-label]="priority + ' reassign to team lead on breach'"
+              [formField]="ruleForm[priority].reassignToTeamLeadOnBreach"
+            />
+          </td>
+          <td>
+            <input
+              type="checkbox"
+              [attr.aria-label]="priority + ' notify team lead on breach'"
+              [formField]="ruleForm[priority].notifyTeamLeadOnBreach"
+            />
+          </td>
           <td>
             <button type="button" (click)="saveRule(priority)" [disabled]="savingRule() === priority">
               {{ savingRule() === priority ? 'Saving…' : 'Save' }}
