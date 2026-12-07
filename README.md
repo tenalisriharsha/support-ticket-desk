@@ -114,6 +114,16 @@ The database resets every time the backend restarts, so feel free to experiment.
   recorded as their own activity entry, alongside ticket creation, comments, and
   attachment uploads.
 
+## Features (Phase 4 — accessibility)
+
+- **Keyboard navigation** — a skip-to-content link, a visible focus outline on every
+  interactive element, and keyboard-operable ticket rows (`Tab` to a row, `Enter`/`Space`
+  to open it) instead of a mouse-only click target.
+- **Screen reader support** — the ticket list's search/filter controls and the SLA
+  settings table's inputs are labeled; the dashboard's stat tiles and status/priority
+  bar charts expose list/listitem roles and descriptive `aria-label`s so a screen reader
+  announces the same counts a sighted user sees.
+
 See [PROGRESS.md](PROGRESS.md) for the full phase-by-phase history and what's next.
 
 ## Architecture
@@ -177,9 +187,12 @@ springdoc-openapi · Angular 22 · Signal Forms · RxJS · TypeScript
 ## Status
 
 Phase 1 (project scaffold and core ticket/comment/activity functionality), Phase 2 (the
-SLA engine: business-hours countdowns, pause/resume, escalation rules), and Phase 3 (the
-manager dashboard and file attachments) are complete. See [PROGRESS.md](PROGRESS.md) for
-the full phase-by-phase history and what's next.
+SLA engine: business-hours countdowns, pause/resume, escalation rules), Phase 3 (the
+manager dashboard and file attachments), and Phase 4 (an accessibility pass: keyboard
+navigation, focus management, and ARIA labeling) are complete. See
+[PROGRESS.md](PROGRESS.md) for the full phase-by-phase history, and
+[DAILY_REPORT.md](DAILY_REPORT.md) for a summary of what was built and known
+limitations.
 
 ## License
 
