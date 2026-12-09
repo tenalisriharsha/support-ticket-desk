@@ -336,6 +336,39 @@ class TicketApiIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    /**
+     * README: every 400 is documented to carry {@code message} and {@code fieldErrors}
+     * in the consistent {@code ApiError} shape. An unknown enum value fails Jackson
+     * deserialization with {@code HttpMessageNotReadableException}, which bypasses
+     * {@code GlobalExceptionHandler} and falls through to Spring Boot's default error
+     * page -- a body with neither {@code message} nor {@code fieldErrors}, plus a
+     * {@code path} field no other error response has.
+     */
+    @Test
+    void create_invalidEnumPriority_returns400WithApiErrorShape() throws Exception {
+        String body = "{\"title\":\"t\",\"description\":\"d\",\"priority\":\"SUPERHIGH\",\"categoryId\":"
+                + bugCategory.getId() + "}";
+
+        mockMvc.perform(post("/api/tickets")
+                        .with(httpBasic(customer1.getEmail(), RAW_PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", notNullValue()))
+                .andExpect(jsonPath("$.fieldErrors", notNullValue()));
+    }
+
+    @Test
+    void create_malformedJson_returns400WithApiErrorShape() throws Exception {
+        mockMvc.perform(post("/api/tickets")
+                        .with(httpBasic(customer1.getEmail(), RAW_PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\": \"t\", \"description\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", notNullValue()))
+                .andExpect(jsonPath("$.fieldErrors", notNullValue()));
+    }
+
     // --- update ---
 
     /**
