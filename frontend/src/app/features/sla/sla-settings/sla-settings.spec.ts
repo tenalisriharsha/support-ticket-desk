@@ -54,7 +54,10 @@ describe('SlaSettings', () => {
   }
 
   it('loads policies and escalation rules into the form model', async () => {
-    const fixture = createAndLoad([policy({ firstResponseMinutes: 15 })], [rule({ raisePriorityOnBreach: true })]);
+    const fixture = createAndLoad(
+      [policy({ firstResponseMinutes: 15 })],
+      [rule({ raisePriorityOnBreach: true })],
+    );
     await fixture.whenStable();
 
     expect(fixture.componentInstance.policyModel().LOW.firstResponseMinutes).toBe(15);
@@ -89,7 +92,39 @@ describe('SlaSettings', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.policyError()).not.toBeNull();
-    httpMock.expectOne(`${API_BASE_URL}/api/sla-policies`).flush([policy({ priority: 'URGENT', version: 5 })]);
+    httpMock
+      .expectOne(`${API_BASE_URL}/api/sla-policies`)
+      .flush([policy({ priority: 'URGENT', version: 5 })]);
+  });
+
+  it('savePolicy validation failure (400) shows the field error and keeps the typed value instead of reloading', async () => {
+    const fixture = createAndLoad([policy({ priority: 'URGENT', version: 5 })], []);
+    await fixture.whenStable();
+
+    fixture.componentInstance.policyModel.update((model) => ({
+      ...model,
+      URGENT: { ...model.URGENT, warningThresholdPercent: 500 },
+    }));
+
+    const savePromise = fixture.componentInstance.savePolicy('URGENT');
+    httpMock.expectOne(`${API_BASE_URL}/api/sla-policies/URGENT`).flush(
+      {
+        timestamp: new Date().toISOString(),
+        status: 400,
+        error: 'Bad Request',
+        message: 'Validation failed',
+        fieldErrors: { warningThresholdPercent: 'must be less than or equal to 100' },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await savePromise;
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.policyError()).toContain('must be less than or equal to 100');
+    expect(fixture.componentInstance.policyError()).not.toContain('Someone else');
+    expect(fixture.componentInstance.policyModel().URGENT.warningThresholdPercent).toBe(500);
+    // A validation failure must not trigger the "concurrent edit" reload — httpMock.verify()
+    // in afterEach fails this test if an unexpected GET to /api/sla-policies is outstanding.
   });
 
   it('saveRule sends a PUT with the edited row and the version tracked from the last load', async () => {
@@ -126,7 +161,39 @@ describe('SlaSettings', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.ruleError()).not.toBeNull();
-    httpMock.expectOne(`${API_BASE_URL}/api/escalation-rules`).flush([rule({ priority: 'HIGH', version: 3 })]);
+    httpMock
+      .expectOne(`${API_BASE_URL}/api/escalation-rules`)
+      .flush([rule({ priority: 'HIGH', version: 3 })]);
+  });
+
+  it('saveRule validation failure (400) shows the field error and keeps the typed value instead of reloading', async () => {
+    const fixture = createAndLoad([], [rule({ priority: 'HIGH', version: 3 })]);
+    await fixture.whenStable();
+
+    fixture.componentInstance.ruleModel.update((model) => ({
+      ...model,
+      HIGH: { ...model.HIGH, notifyTeamLeadOnBreach: true },
+    }));
+
+    const savePromise = fixture.componentInstance.saveRule('HIGH');
+    httpMock.expectOne(`${API_BASE_URL}/api/escalation-rules/HIGH`).flush(
+      {
+        timestamp: new Date().toISOString(),
+        status: 400,
+        error: 'Bad Request',
+        message: 'Validation failed',
+        fieldErrors: { version: 'must not be null' },
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await savePromise;
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ruleError()).toContain('must not be null');
+    expect(fixture.componentInstance.ruleError()).not.toContain('Someone else');
+    expect(fixture.componentInstance.ruleModel().HIGH.notifyTeamLeadOnBreach).toBe(true);
+    // A validation failure must not trigger the "concurrent edit" reload — httpMock.verify()
+    // in afterEach fails this test if an unexpected GET to /api/escalation-rules is outstanding.
   });
 
   it('labels every policy input with its priority for assistive technology', () => {
@@ -150,7 +217,11 @@ describe('SlaSettings', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('input[aria-label="MEDIUM escalation enabled"]')).not.toBeNull();
     expect(root.querySelector('input[aria-label="LOW raise priority on breach"]')).not.toBeNull();
-    expect(root.querySelector('input[aria-label="HIGH reassign to team lead on breach"]')).not.toBeNull();
-    expect(root.querySelector('input[aria-label="URGENT notify team lead on breach"]')).not.toBeNull();
+    expect(
+      root.querySelector('input[aria-label="HIGH reassign to team lead on breach"]'),
+    ).not.toBeNull();
+    expect(
+      root.querySelector('input[aria-label="URGENT notify team lead on breach"]'),
+    ).not.toBeNull();
   });
 });
