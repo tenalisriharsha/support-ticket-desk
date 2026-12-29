@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, inject, resource, signal, untracked } from '@angular/core';
 import { FieldTree, FormField, max, min, schema, form } from '@angular/forms/signals';
 import { SlaApiService } from '../../../core/sla-api.service';
-import { TicketPriority } from '../../../core/models';
+import { ApiError, TicketPriority } from '../../../core/models';
 
 interface PolicyRow {
   firstResponseMinutes: number;
@@ -28,6 +29,12 @@ interface RuleFormModel {
   MEDIUM: RuleRow;
   HIGH: RuleRow;
   URGENT: RuleRow;
+}
+
+function fieldErrorsMessage(fieldErrors: Record<string, string>): string {
+  return Object.entries(fieldErrors)
+    .map(([field, message]) => `${field}: ${message}`)
+    .join('; ');
 }
 
 const EMPTY_POLICY_ROW: PolicyRow = { firstResponseMinutes: 1, resolutionMinutes: 1, warningThresholdPercent: 80 };
@@ -141,9 +148,13 @@ export class SlaSettings {
       const row = this.policyModel()[priority];
       const updated = await this.slaApi.updatePolicy(priority, { ...row, version: this.policyVersions()[priority] });
       this.policyVersions.update((versions) => ({ ...versions, [priority]: updated.version }));
-    } catch {
-      this.policyError.set('Could not save this policy. Someone else may have just edited it — reloading.');
-      this.policiesResource.reload();
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 400) {
+        this.policyError.set(fieldErrorsMessage((err.error as ApiError).fieldErrors));
+      } else {
+        this.policyError.set('Could not save this policy. Someone else may have just edited it — reloading.');
+        this.policiesResource.reload();
+      }
     } finally {
       this.savingPolicy.set(null);
     }
@@ -156,9 +167,13 @@ export class SlaSettings {
       const row = this.ruleModel()[priority];
       const updated = await this.slaApi.updateEscalationRule(priority, { ...row, version: this.ruleVersions()[priority] });
       this.ruleVersions.update((versions) => ({ ...versions, [priority]: updated.version }));
-    } catch {
-      this.ruleError.set('Could not save this rule. Someone else may have just edited it — reloading.');
-      this.rulesResource.reload();
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 400) {
+        this.ruleError.set(fieldErrorsMessage((err.error as ApiError).fieldErrors));
+      } else {
+        this.ruleError.set('Could not save this rule. Someone else may have just edited it — reloading.');
+        this.rulesResource.reload();
+      }
     } finally {
       this.savingRule.set(null);
     }
