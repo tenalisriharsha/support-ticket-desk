@@ -17,10 +17,13 @@ import com.supportdesk.backend.web.dto.TicketDetailDto;
 import com.supportdesk.backend.web.dto.TicketSummaryDto;
 import com.supportdesk.backend.web.dto.UserSummaryDto;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TicketMapper {
+
+    private static final Set<String> INTERNAL_ACTIVITY_ACTIONS = Set.of("SLA_BREACHED", "ESCALATED");
 
     public UserSummaryDto toUserSummary(AppUser user) {
         if (user == null) {
@@ -87,8 +90,10 @@ public class TicketMapper {
     }
 
     /**
-     * Builds the detail view. Comments flagged internal are stripped out unless
-     * {@code includeInternalComments} is true, so customers never see agent-only notes.
+     * Builds the detail view. Comments flagged internal and internal/system activity
+     * entries (SLA breaches, escalations) are stripped out unless
+     * {@code includeInternalComments} is true, so customers never see agent-only notes
+     * or staff-only mechanics.
      */
     public TicketDetailDto toDetail(
             Ticket ticket,
@@ -111,7 +116,10 @@ public class TicketMapper {
                 .map(this::toCommentDto)
                 .toList();
         List<AttachmentDto> attachmentDtos = attachments.stream().map(this::toAttachmentDto).toList();
-        List<ActivityLogDto> activityDtos = activity.stream().map(this::toActivityLogDto).toList();
+        List<ActivityLogDto> activityDtos = activity.stream()
+                .filter(a -> includeInternalComments || !INTERNAL_ACTIVITY_ACTIONS.contains(a.getAction()))
+                .map(this::toActivityLogDto)
+                .toList();
 
         return new TicketDetailDto(
                 ticket.getId(),

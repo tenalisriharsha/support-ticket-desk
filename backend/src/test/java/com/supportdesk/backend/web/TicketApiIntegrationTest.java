@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.supportdesk.backend.domain.ActivityLog;
 import com.supportdesk.backend.domain.AppUser;
 import com.supportdesk.backend.domain.Category;
 import com.supportdesk.backend.domain.Role;
@@ -19,6 +20,7 @@ import com.supportdesk.backend.domain.Ticket;
 import com.supportdesk.backend.domain.TicketComment;
 import com.supportdesk.backend.domain.TicketPriority;
 import com.supportdesk.backend.domain.TicketStatus;
+import com.supportdesk.backend.repository.ActivityLogRepository;
 import com.supportdesk.backend.repository.AppUserRepository;
 import com.supportdesk.backend.repository.CategoryRepository;
 import com.supportdesk.backend.repository.TeamRepository;
@@ -82,6 +84,9 @@ class TicketApiIntegrationTest {
 
     @Autowired
     private TicketCommentRepository ticketCommentRepository;
+
+    @Autowired
+    private ActivityLogRepository activityLogRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -166,6 +171,16 @@ class TicketApiIntegrationTest {
         comment.setInternal(internal);
         comment.setCreatedAt(clock.instant());
         ticketCommentRepository.save(comment);
+    }
+
+    private void saveActivity(Ticket ticket, String action, String details) {
+        ActivityLog log = new ActivityLog();
+        log.setTicket(ticket);
+        log.setActor(null);
+        log.setAction(action);
+        log.setDetails(details);
+        log.setCreatedAt(clock.instant());
+        activityLogRepository.save(log);
     }
 
     // --- list ---
@@ -281,6 +296,29 @@ class TicketApiIntegrationTest {
                         .with(httpBasic(agent1.getEmail(), RAW_PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.comments", hasSize(2)));
+    }
+
+    @Test
+    void getById_hidesSlaAndEscalationActivityAndStaffEmailsFromCustomer() throws Exception {
+        saveActivity(ticket1, "SLA_BREACHED", "First-response SLA breached");
+        saveActivity(ticket1, "ESCALATED", "notified team lead " + manager1.getEmail() + ";");
+
+        mockMvc.perform(get("/api/tickets/{id}", ticket1.getId())
+                        .with(httpBasic(customer1.getEmail(), RAW_PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activity", hasSize(0)));
+    }
+
+    @Test
+    void getById_includesSlaAndEscalationActivityForAgent() throws Exception {
+        saveActivity(ticket1, "SLA_BREACHED", "First-response SLA breached");
+        saveActivity(ticket1, "ESCALATED", "notified team lead " + manager1.getEmail() + ";");
+
+        mockMvc.perform(get("/api/tickets/{id}", ticket1.getId())
+                        .with(httpBasic(agent1.getEmail(), RAW_PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activity", hasSize(2)))
+                .andExpect(jsonPath("$.activity[1].details", containsString(manager1.getEmail())));
     }
 
     // --- create ---
