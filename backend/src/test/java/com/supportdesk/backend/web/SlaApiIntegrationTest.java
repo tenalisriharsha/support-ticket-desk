@@ -235,6 +235,34 @@ class SlaApiIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors.firstResponseMinutes", notNullValue()));
     }
 
+    @Test
+    void updatePolicy_firstResponseMinutesExcessivelyLarge_returns400() throws Exception {
+        Map<String, Object> body = Map.of(
+                "firstResponseMinutes", 2_000_000_000, "resolutionMinutes", 100, "warningThresholdPercent", 80,
+                "version", 0);
+
+        mockMvc.perform(put("/api/sla-policies/{priority}", "LOW")
+                        .with(httpBasic(manager.getEmail(), RAW_PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.firstResponseMinutes", notNullValue()));
+    }
+
+    @Test
+    void updatePolicy_resolutionMinutesExcessivelyLarge_returns400() throws Exception {
+        Map<String, Object> body = Map.of(
+                "firstResponseMinutes", 240, "resolutionMinutes", 2_000_000_000, "warningThresholdPercent", 80,
+                "version", 0);
+
+        mockMvc.perform(put("/api/sla-policies/{priority}", "LOW")
+                        .with(httpBasic(manager.getEmail(), RAW_PASSWORD))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.resolutionMinutes", notNullValue()));
+    }
+
     // --- GET /api/escalation-rules ---
 
     @Test
