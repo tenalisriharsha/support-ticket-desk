@@ -253,6 +253,34 @@ class TicketApiIntegrationTest {
                 .andExpect(jsonPath("$.number", is(0)));
     }
 
+    @Test
+    void list_validSort_returns200AndOrdersResults() throws Exception {
+        mockMvc.perform(get("/api/tickets").param("sort", "createdAt,desc")
+                        .with(httpBasic(agent1.getEmail(), RAW_PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)));
+    }
+
+    /**
+     * README: the API reference documents {@code sort} as a supported query parameter
+     * and promises every validation error comes back as the standard {@code ApiError}
+     * JSON body with a 400 status. Spring Data resolves {@code sort} against the
+     * {@code Ticket} entity only when the query actually executes, raising
+     * {@code org.springframework.data.mapping.PropertyReferenceException} for a
+     * property that doesn't exist. That exception has no handler in
+     * {@code GlobalExceptionHandler}, so it currently escapes as Spring Boot's default
+     * error page -- a 500 body with neither {@code message} nor {@code fieldErrors}.
+     */
+    @Test
+    void list_invalidSortProperty_returns400WithApiErrorShape() throws Exception {
+        mockMvc.perform(get("/api/tickets").param("sort", "nonexistentField,asc")
+                        .with(httpBasic(agent1.getEmail(), RAW_PASSWORD)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status", is(400)))
+                .andExpect(jsonPath("$.message", notNullValue()))
+                .andExpect(jsonPath("$.fieldErrors", notNullValue()));
+    }
+
     // --- get by id ---
 
     @Test
